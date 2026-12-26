@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loft, patch, tube, bar, block, ball, ring, kit } from './shapes.js?v=12';
+import { loft, patch, tube, bar, block, ball, ring, kit } from './shapes.js?v=13';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V();
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const SIDES = [-1, 1];
@@ -47,11 +47,12 @@ export function makeRig(col = {}, ghost = false, env = null) {
   const glass = ghost && new THREE.MeshBasicMaterial({ color: 0xbdf6ff, transparent: true, opacity: .2 });
   const std = o => ghost ? glass : new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: .55, ...o });
   const M = {
-    metal: std({ vertexColors: true, metalness: .85, roughness: .34, envMapIntensity: 1.1 }), matte: std({ vertexColors: true, roughness: .82, envMapIntensity: .3 }),
+    metal: std({ vertexColors: true, metalness: .85, roughness: .34, envMapIntensity: .9 }), matte: std({ vertexColors: true, roughness: .82, envMapIntensity: .3 }),
+    print: std({ map: decals?.tex, roughness: .85, envMapIntensity: .3 }),
     body: std({ color: c.body, roughness: .3 }), decal: std({ map: decals?.tex, roughness: .32 }), helmet: std({ color: c.helmet, roughness: .2, envMapIntensity: .8 }),
     suit: std({ color: c.suit2, roughness: .85, envMapIntensity: .3 }), jersey: std({ color: c.jersey, roughness: .85, envMapIntensity: .3 }), lens: std({ color: 0x1b3f55, metalness: .9, roughness: .12, envMapIntensity: 1.6 }),
   };
-  const ALU = 0xc9ced6, STEEL = 0x8f959f, CAST = 0x5b5f67, BLACK = 0x17191d, RUBBER = 0x1b1b1c, GOLD = 0xc9963a, WHITE = 0xe9e6dc;
+  const ALU = 0x9aa0a9, STEEL = 0x7d838d, CAST = 0x5b5f67, BLACK = 0x17191d, RUBBER = 0x1b1b1c, GOLD = 0xc9963a, WHITE = 0xe9e6dc;
   const kitFor = parent => kit(parent, M, !ghost);
   const bike = new THREE.Group(), rider = new THREE.Group();
 
@@ -101,7 +102,7 @@ export function makeRig(col = {}, ghost = false, env = null) {
   // Portanúmeros y guardabarros delantero
   f.add(patch([[V(-.085, .2, .075), V(0, .215, .105), V(.085, .2, .075)], [V(-.115, .08, .085), V(0, .08, .125), V(.115, .08, .085)], [V(-.07, -.07, .08), V(0, -.09, .11), V(.07, -.07, .08)]], V(0, 0, 1), { rect: [834 / 1024, .99, 1022 / 1024, .51], nu: 10, nv: 8 }), 'decal');
   const mud = (rows, m) => { const g = patch(rows, UP, { nu: 22, nv: 10, t: .006 }); return m ? g.applyMatrix4(m) : g; };
-  const fz = [.4, .56, .8, 1.02, 1.24], fy = [.835, .888, .892, .888, .905], fw = [.06, .085, .098, .082, .03], fd = [.035, .035, .04, .032, .008];
+  const fz = [.38, .54, .76, .98, 1.14], fy = [.8, .885, .905, .878, .842], fw = [.055, .088, .104, .092, .058], fd = [.03, .045, .055, .046, .02];
   f.add(mud([-1, -.72, 0, .72, 1].map(x => fz.map((z, i) => V(x * fw[i], fy[i] - (Math.abs(x) === 1 ? fd[i] : x ? .006 : -.004), z))), UNTILT), 'body');
   f.done();
 
@@ -143,7 +144,7 @@ export function makeRig(col = {}, ghost = false, env = null) {
     b.add(patch([X([[.165, 1.0, .475], [.17, 1.035, .25], [.125, 1.025, .02], [.1, .98, -.22]]), X([[.215, .9, .51], [.205, .9, .3], [.155, .92, .07], [.112, .94, -.2]]), X([[.2, .745, .43], [.195, .68, .3], [.165, .76, .12], [.115, .875, -.17]])], out, { nu: 20, nv: 10, t: .006, rect: [cell(3), top, cell(509), low] }), 'decal');
     b.add(patch([X([[.105, .945, -.2], [.115, .945, -.5], [.085, .965, -.84]]), X([[.13, .83, -.23], [.135, .83, -.5], [.1, .895, -.79]]), X([[.115, .69, -.29], [.12, .7, -.46], [.09, .82, -.7]])], out, { nu: 16, nv: 8, t: .006, rect: [cell(515), top, cell(829), low] }), 'decal');
   }
-  const rz = [-.5, -.7, -.9, -1.08, -1.17], ry = [.93, .955, .982, 1.018, 1.045], rw = [.1, .108, .1, .08, .045], rd = [.05, .05, .038, .022, .006];
+  const rz = [-.5, -.68, -.86, -1, -1.1], ry = [.93, .955, .975, .985, .982], rw = [.1, .112, .108, .095, .066], rd = [.06, .065, .055, .04, .018];
   b.add(mud([-1, -.75, 0, .75, 1].map(x => rz.map((z, i) => V(x * rw[i], ry[i] - (Math.abs(x) === 1 ? rd[i] : x ? .005 : -.004), z)))), 'body');
   b.done();
 
@@ -153,10 +154,10 @@ export function makeRig(col = {}, ghost = false, env = null) {
   // Las piezas que unen dos articulaciones miden 1 de largo (de -.5 a .5) y se estiran al colocarlas
   const torso = part(k => {
     k.add(loft([[0, -.56, 0, .13, .09], [0, -.3, 0, .135, .098], [0, 0, .005, .155, .11], [0, .28, .008, .182, .122], [0, .46, 0, .175, .105], [0, .56, 0, .11, .075], [0, .64, 0, .06, .055]], { n: 2.4, seg: 20, steps: 18 }), 'jersey');
-    k.add(patch([.4, .1, -.2].map((y, i) => [V(.115, y, -[.088, .094, .083][i]), V(0, y, -[.12, .121, .108][i]), V(-.115, y, -[.088, .094, .083][i])]), V(0, 0, -1), { nu: 8, nv: 6, rect: [834 / 1024, .495, 1022 / 1024, .005], t: .004 }), 'decal');
+    k.add(patch([.4, .1, -.2].map((y, i) => [V(.115, y, -[.088, .094, .083][i]), V(0, y, -[.12, .121, .108][i]), V(-.115, y, -[.088, .094, .083][i])]), V(0, 0, -1), { nu: 8, nv: 6, rect: [834 / 1024, .495, 1022 / 1024, .005], t: .004 }), 'print');
     k.add(loft([[0, .64, 0, .064, .058], [0, .56, 0, .09, .07], [0, .53, 0, .12, .082]], { seg: 18 }), 'suit');
   });
-  const hip = part(k => { k.add(ball(.158, .125, .13), 'suit'); k.add(loft([[0, .075, .02, .138, .1], [0, .105, .035, .136, .1]], { n: 2.4, seg: 18 }), 'matte', BLACK); });
+  const hip = part(k => { k.add(ball(.15, .118, .118), 'suit'); k.add(loft([[0, .075, .02, .138, .1], [0, .105, .035, .136, .1]], { n: 2.4, seg: 18 }), 'matte', BLACK); });
   const head = part(k => {
     k.add(bar(V(0, -.21, -.03), V(0, -.06, 0), .055, .055, 12), 'matte', BLACK);
     k.add(ball(.128, .142, .155, 24, 18), 'helmet');
@@ -168,10 +169,10 @@ export function makeRig(col = {}, ghost = false, env = null) {
     k.add(patch([[V(-.105, .072, .06), V(-.1, .098, .17), V(-.075, .095, .275)], [V(-.05, .118, .055), V(-.045, .135, .17), V(-.04, .12, .295)], [V(.05, .118, .055), V(.045, .135, .17), V(.04, .12, .295)], [V(.105, .072, .06), V(.1, .098, .17), V(.075, .095, .275)]], UP, { nu: 8, nv: 10, t: .007 }), 'helmet');
   });
   const L = SIDES.map(s => ({ k: s,
-    thigh: part(k => k.add(loft([[0, -.56, 0, .06, .06], [0, -.45, 0, .092, .098], [0, -.1, .004, .086, .094], [0, .3, 0, .068, .074], [0, .5, 0, .062, .07], [0, .57, 0, .03, .04]], { seg: 14, steps: 14 }), 'suit')),
+    thigh: part(k => { k.add(loft([[0, -.56, 0, .06, .06], [0, -.45, 0, .092, .098], [0, -.1, .004, .086, .094], [0, .3, 0, .068, .074], [0, .5, 0, .062, .07], [0, .57, 0, .03, .04]], { seg: 14, steps: 14 }), 'suit'); k.add(patch([.058, .072, .058].map((z, i) => [.47, .3, .12].map(y => V((i - 1) * .05, y, z + (.47 - y) * .03))), V(0, 0, 1), { nu: 8, nv: 6 }), 'matte', BLACK); k.add(patch([[V(s * .07, .3, .035), V(s * .086, -.05, .045), V(s * .091, -.38, .04)], [V(s * .073, .3, 0), V(s * .092, -.05, 0), V(s * .097, -.38, 0)], [V(s * .07, .3, -.03), V(s * .086, -.05, -.04), V(s * .092, -.38, -.03)]], V(s, 0, 0), { nu: 8, nv: 6 }), 'jersey'); }),
     shin: part(k => {
       k.add(loft([[0, -.55, 0, .044, .052], [0, -.35, 0, .046, .054], [0, -.05, -.012, .06, .068], [0, .2, -.01, .066, .072], [0, .22, -.01, .058, .064]], { n: 2.6, seg: 14, steps: 12 }), 'matte', BLACK);
-      k.add(loft([[0, .16, -.004, .058, .062], [0, .3, 0, .064, .068], [0, .46, .006, .066, .072], [0, .55, 0, .045, .05]], { seg: 14, steps: 8 }), 'suit');
+      k.add(loft([[0, .16, -.004, .058, .062], [0, .3, 0, .064, .068], [0, .46, .006, .066, .072], [0, .55, 0, .045, .05]], { seg: 14, steps: 8 }), 'suit'); k.add(patch([[V(-.05, .5, .058), V(-.052, .3, .055)], [V(0, .52, .078), V(0, .28, .076)], [V(.05, .5, .058), V(.052, .3, .055)]], V(0, 0, 1), { nu: 6, nv: 6 }), 'matte', BLACK);
       k.add(patch([[V(-.045, .16, .04), V(-.035, -.1, .035), V(-.025, -.4, .035)], [V(0, .19, .066), V(0, -.1, .061), V(0, -.42, .058)], [V(.045, .16, .04), V(.035, -.1, .035), V(.025, -.4, .035)]], V(0, 0, 1), { nu: 8, nv: 6 }), 'matte', WHITE);
       for (const y of [-.3, -.12, .06]) k.add(block(.02, .035, .07).translate(s * (.052 + (y + .3) * .03), y, -.004), 'metal', STEEL);
     }),
@@ -179,7 +180,7 @@ export function makeRig(col = {}, ghost = false, env = null) {
       k.add(loft([[0, .012, -.095, .03, .035], [0, .012, -.075, .04, .052], [0, .018, 0, .044, .06], [0, -.004, .08, .046, .042], [0, -.014, .15, .044, .032], [0, -.02, .185, .028, .02]], { n: 2.8, seg: 14, steps: 14 }), 'matte', BLACK);
       k.add(loft([[0, -.046, -.1, .034, .01], [0, -.046, 0, .044, .011], [0, -.044, .12, .05, .01], [0, -.038, .19, .03, .008]], { n: 4, seg: 10, steps: 10 }), 'matte', WHITE); k.add(block(.075, .022, .045).translate(0, .045, .06), 'metal', STEEL);
     }),
-    arm: part(k => k.add(loft([[0, -.58, 0, .035, .035], [0, -.47, 0, .068, .068], [0, -.15, 0, .062, .062], [0, .3, 0, .052, .054], [0, .5, 0, .05, .052], [0, .57, 0, .025, .025]], { seg: 12, steps: 12 }), 'jersey')),
+    arm: part(k => { k.add(loft([[0, -.58, 0, .035, .035], [0, -.47, 0, .068, .068], [0, -.15, 0, .062, .062], [0, .3, 0, .052, .054], [0, .5, 0, .05, .052], [0, .57, 0, .025, .025]], { seg: 12, steps: 12 }), 'jersey'); k.add(loft([[0, .02, 0, .0605, .0615], [0, .2, 0, .0575, .0585]], { seg: 12 }), 'suit'); }),
     fore: part(k => { k.add(loft([[0, -.57, 0, .025, .025], [0, -.46, 0, .052, .054], [0, -.1, 0, .05, .05], [0, .3, 0, .036, .036]], { seg: 12, steps: 10 }), 'jersey'); k.add(loft([[0, .24, 0, .04, .04], [0, .5, 0, .034, .034]], { seg: 12 }), 'matte', BLACK); }),
     hand: part(k => { k.add(ball(.045, .034, .042), 'matte', BLACK); for (let i = 0; i < 4; i++) k.add(ball(.011, .026, .02, 8, 6).translate((i - 1.5) * .021, -.012, .034), 'matte', BLACK); k.add(block(.06, .008, .04).translate(0, .031, -.004), 'matte', WHITE); }),
   }));

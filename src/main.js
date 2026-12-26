@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=12';
-import { Bike, DT, G, wrap } from './physics.js?v=12';
-import { makeWorld, makeDust } from './world.js?v=12';
-import { makeRig } from './bikemodel.js?v=12';
-import { makeAudio } from './audio.js?v=12';
-import { pilot } from './pilot.js?v=12';
-import { makeHints } from './hints.js?v=12';
-import { makeRivals, sample, RATE } from './rivals.js?v=12';
-import { makeStyle } from './score.js?v=12';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=12';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=13';
+import { Bike, DT, G, wrap } from './physics.js?v=13';
+import { makeWorld, makeDust } from './world.js?v=13';
+import { makeRig } from './bikemodel.js?v=13';
+import { makeAudio } from './audio.js?v=13';
+import { pilot } from './pilot.js?v=13';
+import { makeHints } from './hints.js?v=13';
+import { makeRivals, sample, RATE } from './rivals.js?v=13';
+import { makeStyle } from './score.js?v=13';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=13';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -248,7 +248,7 @@ function draw(dt) {
   // Cámara
   shake *= Math.exp(-7 * dt);
   const portrait = innerWidth < innerHeight, sp = b.speed;
-  if (state === 'menu') { const a = b.yaw + 2.5 + Math.sin(clock * .25) * .25; cam.position.set(P.x + Math.sin(a) * 4.6, P.y + 1.5, P.z + Math.cos(a) * 4.6); look.set(P.x, P.y + (portrait ? .1 : .9), P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 66 : 50; }
+  if (state === 'menu') { const a = b.yaw + .85 + Math.sin(clock * .25) * .25; cam.position.set(P.x + Math.sin(a) * 4.6, P.y + 1.5, P.z + Math.cos(a) * 4.6); look.set(P.x, P.y + (portrait ? .1 : .9), P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 66 : 50; }
   else {
     if (!b.down && sp > 2) camYaw += wrap(Math.atan2(b.vx, b.vz) - camYaw) * ease(air ? 3 : 6);
     pred = air ? b.predict() : null; if (state === 'run') hints.update(b, pred, dt); const big = air && pred && b.airT + pred.t > 1;
