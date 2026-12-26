@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { W, natural } from './track.js';
+import { W } from './track.js';
+import { THEMES } from './themes.js';
 
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const C = h => new THREE.Color(h);
-const HAZE = 0xf3c9a0;
 // Un color liso por triángulo, para que el suelo se vea facetado y no borroso
 function facet(g) {
   const o = g.toNonIndexed(), c = o.attributes.color;
@@ -13,10 +13,11 @@ function facet(g) {
 
 export function makeWorld(scene, track) {
   const rand = rng(7), solid = (color, o) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...o });
-  scene.fog = new THREE.Fog(HAZE, 110, 480);
+  const th = THEMES[track.def.theme], natural = track.natural;
+  scene.fog = new THREE.Fog(th.haze, ...th.fog);
 
   // Cielo
-  const sg = new THREE.SphereGeometry(900, 24, 16), sc = [], top = C(0x2b8fb8), mid = C(0x9fd3cf), low = C(HAZE);
+  const sg = new THREE.SphereGeometry(900, 24, 16), sc = [], top = C(th.top), mid = C(th.mid), low = C(th.haze);
   for (let i = 0; i < sg.attributes.position.count; i++) {
     const h = sg.attributes.position.getY(i) / 900, c = h < .16 ? low.clone().lerp(mid, Math.max(0, h) / .16) : mid.clone().lerp(top, Math.min(1, (h - .16) / .5));
     sc.push(c.r, c.g, c.b);
@@ -25,16 +26,27 @@ export function makeWorld(scene, track) {
   const sky = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
   sky.renderOrder = -1; scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xcfeaf2, 0xa8623a, 1.5));
-  const sun = new THREE.DirectionalLight(0xffdfb0, 3);
+  scene.add(new THREE.HemisphereLight(...th.hemi));
+  const sun = new THREE.DirectionalLight(...th.sun);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
   sun.shadow.bias = -.0008; sun.shadow.normalBias = .06;
   scene.add(sun, sun.target);
 
+  // De noche: focos junto a la pista. No son luces de verdad (hundirían el móvil):
+  // su charco de luz va pintado en el color del suelo y solo el faro de la moto ilumina
+  const lamps = [];
+  if (th.night) for (let s = 12, i = 0; s < track.L; s += 34, i++) { const d = (i % 2 ? 1 : -1) * (W + 3), p = track.pos(s, d); lamps.push({ x: p.x, z: p.z, y: track.heightAt(p.x, p.z, s, d), r: p.yaw, side: Math.sign(d) }); }
+  const lit = (color, x, z) => {
+    if (!th.night) return color;
+    let l = 0; for (const p of lamps) { const q = (x - p.x) ** 2 + (z - p.z) ** 2; if (q < 900) l += (1 - Math.sqrt(q) / 30) ** 2; }
+    l = Math.min(1.1, l); color.r *= .8 + 2.6 * l; color.g *= .8 + 2.1 * l; color.b *= .85 + 1.3 * l; return color;
+  };
+
   // Pista: cinta detallada, en trozos para no dibujar lo que no se ve
   const lat = [-16, -13, -10, -8, -7, -6, -4.5, -3, -1.6, -.6, .6, 1.6, 3, 4.5, 6, 7, 8, 10, 13, 16], m = lat.length;
-  const dirt = C(0xa9562f), dirtD = C(0x81391f), dirtL = C(0xcd8450), lip = C(0xe0a06a), grass = C(0x8d9a4c), grass2 = C(0xb3a559);
+  const dirt = C(th.dirt), dirtD = C(th.dirtD), dirtL = C(th.dirtL), lip = C(th.lip), grass = C(th.grass), grass2 = C(th.grass2);
+  const mud = C(th.mud || 0), wet = C(th.wet || 0), sand = C(th.sand || 0);
   const trackMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const isLip = s => track.feats.some(f => !f.n && s > f.at + f.up - 1.6 && s < f.at + f.up + .6);
   const col = new THREE.Color();
@@ -49,6 +61,10 @@ export function makeWorld(scene, track) {
         if (edge > 5) col.lerp(dirtL, .45);
         if (isLip(i)) col.lerp(lip, .8);
       } else col.copy(edge < 8.5 ? dirtL : grass).lerp(grass2, rand() * .6);
+      const soil = edge <= 7 && track.soil(i, d)?.kind;
+      if (soil === 'mud') col.copy(mud).lerp(wet, rand() < .16 ? .8 : rand() * .12);
+      else if (soil === 'sand') col.copy(sand).lerp(grass2, rand() * .5);
+      lit(col, p.x, p.z);
       Q.push(col.r, col.g, col.b);
       if (i < b && j < m - 1) { const k = (i - a) * m + j; I.push(k, k + m, k + 1, k + 1, k + m, k + m + 1); }
     }
@@ -60,16 +76,17 @@ export function makeWorld(scene, track) {
   // Terreno alrededor
   const xs = track.X, zs = track.Z, x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, far = (x, z) => Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(z0 - z, z - z1, 0));
-  const hill = (x, z) => { const f = Math.max(0, far(x, z) - 45); return natural(x, z) + Math.min(1, f / 260) * (55 + 38 * Math.sin(x * .019 + 2) * Math.cos(z * .023) + 14 * Math.sin(x * .06 - z * .05)); };
+  const hill = (x, z) => { const f = Math.max(0, far(x, z) - 45); return natural(x, z) + Math.min(1, f / 260) * th.hills * (55 + 38 * Math.sin(x * .019 + 2) * Math.cos(z * .023) + 14 * Math.sin(x * .06 - z * .05)); };
   const cell = 5, sx = Math.ceil((x1 - x0 + 620) / cell), sz = Math.ceil((z1 - z0 + 620) / cell);
   const near = (x, z) => { let q = 1e9; for (let i = 0; i < track.n; i += 3) { const e = (x - xs[i]) ** 2 + (z - zs[i]) ** 2; if (e < q) q = e; } return Math.sqrt(q); };
   const tg = new THREE.PlaneGeometry(sx * cell, sz * cell, sx, sz); tg.rotateX(-Math.PI / 2); tg.translate(cx, 0, cz);
-  const tp = tg.attributes.position, tc = [], rock = C(0xb4694a), rock2 = C(0xd79a72);
+  const tp = tg.attributes.position, tc = [], rock = C(th.rock), rock2 = C(th.rock2);
   for (let i = 0; i < tp.count; i++) {
     const x = tp.getX(i) , z = tp.getZ(i), f = far(x, z), n = f < 20 ? near(x, z) : 99;
     tp.setY(i, hill(x, z) - (n < 8.5 ? 7 : n < 17 ? .3 : 0));
     col.copy(grass).lerp(grass2, rand() * .7);
     if (f > 60) col.lerp(rand() < .5 ? rock : rock2, Math.min(1, (f - 60) / 90) * (.6 + rand() * .4));
+    if (f < 20) lit(col, x, z);
     tc.push(col.r, col.g, col.b);
   }
   tg.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3));
@@ -87,15 +104,26 @@ export function makeWorld(scene, track) {
     const x = x0 - 130 + rand() * (x1 - x0 + 260), z = z0 - 130 + rand() * (z1 - z0 + 260), n = near(x, z), t = rand();
     const clump = Math.sin(x * .045) * Math.cos(z * .05) > -.15;
     const p = { x, z, y: hill(x, z), r: rand() * 6 };
-    if (t < .2 && n > 21 && clump) trees.push({ ...p, k: .8 + rand() * .8 });
-    else if (t < .27 && n > 18) rocks.push({ ...p, k: .5 + rand() * rand() * 3 });
-    else if (t > .75 && n > 12 && n < 60) bushes.push({ ...p, y: p.y - .1, k: .4 + rand() * .8, c: rand() < .5 ? 0x6f8443 : 0x9aa052 });
+    if (t < th.trees && n > 21 && (clump || th.tree === 'abeto')) trees.push({ ...p, k: .8 + rand() * .8 });
+    else if (t < th.trees + th.rocks && n > 18) rocks.push({ ...p, k: .5 + rand() * rand() * 3 });
+    else if (t > 1 - th.bushes && n > 12 && n < 60) bushes.push({ ...p, y: p.y - .1, k: .4 + rand() * .8, c: th.bush[rand() < .5 ? 0 : 1] });
   }
-  // Pinos mediterráneos: copa ancha y plana
-  inst(new THREE.CylinderGeometry(.16, .32, 5, 5).translate(0, 2.4, 0), solid(0x7a4a32), trees);
-  inst(new THREE.IcosahedronGeometry(2.7, 1).scale(1, .5, 1).translate(0, 5.5, 0), solid(0x4c7a45), trees);
-  inst(new THREE.IcosahedronGeometry(1.7, 0).scale(1, .55, 1).translate(.7, 6.7, .3), solid(0x64934f), trees);
-  inst(new THREE.DodecahedronGeometry(1, 0).scale(1, .7, 1.2), solid(0xc07f5c), rocks);
+  const trunk = solid(th.trunk), leaf = solid(th.leaf), leaf2 = solid(th.leaf2);
+  if (th.tree === 'abeto') {
+    inst(new THREE.CylinderGeometry(.18, .34, 3, 5).translate(0, 1.4, 0), trunk, trees);
+    inst(new THREE.ConeGeometry(2.3, 4.2, 7).translate(0, 4.3, 0), leaf, trees);
+    inst(new THREE.ConeGeometry(1.6, 3.4, 7).translate(0, 6.4, 0), leaf2, trees);
+  } else if (th.tree === 'cactus') {
+    inst(new THREE.CylinderGeometry(.38, .44, 4.2, 6).translate(0, 2.1, 0), trunk, trees);
+    inst(new THREE.CylinderGeometry(.24, .24, 1.9, 6).translate(.95, 3, 0), leaf, trees);
+    inst(new THREE.BoxGeometry(.9, .4, .4).translate(.55, 2.2, 0), leaf, trees);
+  } else {
+    // Pinos mediterráneos: copa ancha y plana
+    inst(new THREE.CylinderGeometry(.16, .32, 5, 5).translate(0, 2.4, 0), trunk, trees);
+    inst(new THREE.IcosahedronGeometry(2.7, 1).scale(1, .5, 1).translate(0, 5.5, 0), leaf, trees);
+    inst(new THREE.IcosahedronGeometry(1.7, 0).scale(1, .55, 1).translate(.7, 6.7, .3), leaf2, trees);
+  }
+  inst(new THREE.DodecahedronGeometry(1, 0).scale(1, .7, 1.2), solid(th.stone), rocks);
   inst(new THREE.IcosahedronGeometry(.9, 0).scale(1, .8, 1), solid(0xffffff), bushes, false);
 
   // Valla baja a ras de pista: marca hasta dónde se puede llegar
@@ -105,7 +133,7 @@ export function makeWorld(scene, track) {
     const ya = track.heightAt(a.x, a.z, s - 1, d), yb = track.heightAt(b.x, b.z, s + 1, d), len = Math.hypot(b.x - a.x, b.z - a.z);
     fence.push({ x: p.x, y: (ya + yb) / 2, z: p.z, r: Math.atan2(b.x - a.x, b.z - a.z), rx: -Math.atan2(yb - ya, len), k: 1, sy: 1, c: i % 6 < 3 ? 0xf4f1e8 : 0x12b8aa, len });
   }
-  const rail = inst(new THREE.BoxGeometry(.3, .55, 1).translate(0, .28, 0), solid(0xffffff), fence, false);
+  const rail = inst(new THREE.BoxGeometry(.3, .55, 1).translate(0, .28, 0), th.night ? new THREE.MeshBasicMaterial({ color: 0xbbbbbb }) : solid(0xffffff), fence, false);
   fence.forEach((p, i) => { q.setFromEuler(e.set(p.rx, p.r, 0)); rail.setMatrixAt(i, M.compose(new THREE.Vector3(p.x, p.y, p.z), q, new THREE.Vector3(1, 1, Math.hypot(p.len, 2 * Math.tan(p.rx)) + .08))); });
 
   // Público junto a los saltos, la salida y la meta
@@ -137,6 +165,13 @@ export function makeWorld(scene, track) {
     for (const x of [-1.8, 1.8]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.14, 2, .14), solid(0x54362a)); l.position.set(x, -1.2, 0); o.add(l); }
   });
 
+  // Aviso antes de cada charco, en el lado embarrado
+  for (const z of track.mud) {
+    const s = z.at - 14, d = z.side * (W + 1.6), p = track.pos(s, d), o = new THREE.Mesh(new THREE.BoxGeometry(3, 1.1, .12), [0, 1, 2, 3, 4, 5].map(k => k === 5 ? label('BARRO', '#30201a', '#ffcf45', 420, 154) : solid(0x54362a)));
+    o.position.set(p.x, track.heightAt(p.x, p.z, s, d) + 1.5, p.z); o.rotation.y = p.yaw; o.castShadow = true; scene.add(o);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.6, .14), solid(0x54362a)); post.position.y = -1; o.add(post);
+  }
+
   // Flechas en las curvas
   const arrows = { '«': [], '»': [] };
   for (let s = 20; s < track.L - 20; s += 8) { const k = track.curv(s); if (Math.abs(k) < .021) continue; const d = -Math.sign(k) * (W + 4), p = track.pos(s, d); arrows[k > 0 ? '«' : '»'].push({ x: p.x, z: p.z, y: track.heightAt(p.x, p.z, s, d) + 1.5, r: p.yaw - Math.sign(k) * .45 }); }
@@ -146,8 +181,26 @@ export function makeWorld(scene, track) {
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
      inst(new THREE.PlaneGeometry(2.2, 1.6).rotateY(Math.PI), m, list, false); }
 
+  let head = null;
+  if (th.night) {
+    inst(new THREE.BoxGeometry(.22, 7, .22).translate(0, 3.5, 0), solid(0x4a5068), lamps, false);
+    inst(new THREE.BoxGeometry(1.3, .5, .5).translate(0, 7.2, 0), new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false }), lamps, false);
+    // Halo de cada foco y estrellas: dos nubes de puntos, una llamada de dibujo cada una
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, '#fff6d0ff'); grad.addColorStop(.25, '#ffe9a066'); grad.addColorStop(1, '#ffe9a000'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    const cloud = (list, opts) => { const o = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(list, 3)), new THREE.PointsMaterial({ transparent: true, depthWrite: false, ...opts })); o.frustumCulled = false; return o; };
+    scene.add(cloud(lamps.flatMap(p => [p.x, p.y + 7.2, p.z]), { map: new THREE.CanvasTexture(c), size: 7, blending: THREE.AdditiveBlending }));
+    const stars = []; for (let i = 0; i < 350; i++) { const a = rand() * 7, h = .12 + rand() * .85, r = Math.sqrt(1 - h * h) * 880; stars.push(Math.cos(a) * r, h * 880, Math.sin(a) * r); }
+    sky.add(cloud(stars, { color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false }));
+    // Balizas encendidas en el labio de cada salto, para verlo a tiempo
+    const marks = []; for (const f of track.feats) if (!f.n) for (const d of [-W + .3, W - .3]) { const p = track.pos(f.at + f.up, d); marks.push({ x: p.x, z: p.z, y: track.heightAt(p.x, p.z, f.at + f.up, d) }); }
+    inst(new THREE.BoxGeometry(.24, 1.1, .24).translate(0, .55, 0), new THREE.MeshBasicMaterial({ color: 0xffcf45, toneMapped: false }), marks, false);
+    head = new THREE.SpotLight(0xfff2d8, 45, 48, .55, .7, 1); scene.add(head, head.target);
+  }
+
   const sunDir = new THREE.Vector3(-.62, .62, .48).normalize();
-  return { update(p, time) {
+  return { theme: th, update(p, time, yaw) {
+    if (head) { const x = Math.sin(yaw), z = Math.cos(yaw); head.position.set(p.x + x * .7, p.y + 1.5, p.z + z * .7); head.target.position.set(p.x + x * 14, p.y - .5, p.z + z * 14); }
     sky.position.set(p.x, 0, p.z);
     sun.target.position.copy(p); sun.position.copy(p).addScaledVector(sunDir, 80);
     for (const a of arms) a.position.y = Math.max(0, Math.sin(time * 9)) * .12; bodies.position.y = Math.max(0, Math.sin(time * 9)) * .05;

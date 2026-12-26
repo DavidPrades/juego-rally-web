@@ -33,7 +33,15 @@ button:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
 #touch b{font-size:16px;font-weight:900}#touch small{font-size:13px;display:block;padding:0 6px}
 #touch [data-k=left]{left:14px}#touch [data-k=right]{left:106px}#touch [data-k=down]{right:106px}#touch [data-k=up]{right:14px}
 #menu{position:fixed;inset:0;display:flex;align-items:center;padding:24px max(6vw,22px);background:linear-gradient(90deg,#24150ef0,#24150eb0 38%,#24150e00 72%);overflow:auto}
-#menu section{width:min(400px,100%)}
+#menu section{width:min(400px,100%);margin:auto 0}
+#tracks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+#tracks button{min-height:46px;padding:5px 10px;text-align:left;background:#24150e99;border:2px solid #fff3df33;border-radius:8px;line-height:1.1}
+#tracks button[aria-pressed=true]{border-color:var(--yellow);background:#54362ad0}#tracks b{display:block;font-size:19px;font-weight:900;font-style:italic}#tracks small{font-size:14px;font-variant-numeric:tabular-nums}
+fieldset{border:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}legend{font-weight:900;font-style:italic;font-size:19px;margin-bottom:4px}
+fieldset button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;background:#24150e99;border:2px solid #fff3df33;border-radius:8px;line-height:1.1}
+fieldset button[aria-pressed=true]{border-color:var(--yellow);background:#54362ad0}fieldset i{width:28px;height:28px;border-radius:50%;border:4px solid transparent;background-clip:padding-box!important}
+fieldset small{font-size:13px}fieldset .locked{cursor:default}fieldset .locked i{opacity:.35}fieldset .locked small{color:var(--yellow)}
+#home h1{font-size:clamp(46px,6vw,70px)}#garage h1{font-size:44px;margin-bottom:8px}#style{font-size:22px;font-weight:800;color:var(--yellow);margin-top:6px}
 h1{font-size:clamp(54px,9vw,92px);line-height:.92;font-weight:900;font-style:italic;letter-spacing:-.02em;margin-bottom:14px;text-wrap:balance;font-variant-numeric:tabular-nums}
 .sub{font-size:21px;margin-bottom:24px}
 .go{display:block;width:100%;padding:15px;background:var(--orange);color:#24150e;font-size:32px;font-weight:900;font-style:italic;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
@@ -45,8 +53,8 @@ kbd{display:inline-block;min-width:32px;padding:2px 8px;margin-left:5px;border-r
 .touch .keys{display:none}.tip{margin-top:16px}.tip b{color:var(--yellow)}
 #medal{font-size:26px;font-weight:900;font-style:italic;color:var(--yellow)}#diff{font-size:24px;font-weight:800}#stats{margin:8px 0 22px}
 #opts{position:absolute;right:20px;bottom:14px;display:flex;gap:22px}
-@media (max-width:640px){#menu{background:linear-gradient(0deg,#24150ef2 45%,#24150e30);align-items:flex-end;padding-bottom:64px}
+@media (max-width:640px){#menu{background:linear-gradient(0deg,#24150ef2 45%,#24150e30);padding-bottom:64px}#menu section{margin:auto 0 0}#home .sub{display:none}#home h1{font-size:46px;margin-bottom:10px}
  #dash{bottom:calc(134px + env(safe-area-inset-bottom));width:170px}
  #touch button{width:calc(25vw - 13px)}#touch [data-k=left]{left:10px}#touch [data-k=right]{left:calc(25vw + 3px)}#touch [data-k=down]{right:calc(25vw + 3px)}#touch [data-k=up]{right:10px}#touch small{font-size:12px;padding:0 2px}#touch b{font-size:14px}#gauge{width:88px}}
-@media (max-height:480px){#menu{align-items:flex-start;padding-top:18px}h1{font-size:50px;margin-bottom:6px}.sub{margin-bottom:12px;font-size:18px}.go{padding:9px}#best{margin-top:4px}#rival{margin-bottom:8px}#flow{height:20px;font-size:18px}.tip{margin-top:6px}#time{font-size:36px}#hint{top:76px;font-size:17px;padding:5px 12px}#msg{top:31%;font-size:30px}#gauge{top:26%;width:88px}#spd b{font-size:30px}#dash{width:24vw}}
+@media (max-height:480px){#menu{padding-top:18px}#menu section{margin:0}#tracks button{min-height:40px}h1{font-size:50px;margin-bottom:6px}.sub{margin-bottom:12px;font-size:18px}.go{padding:9px}#best{margin-top:4px}#rival{margin-bottom:8px}#flow{height:20px;font-size:18px}.tip{margin-top:6px}#time{font-size:36px}#hint{top:76px;font-size:17px;padding:5px 12px}#msg{top:31%;font-size:30px}#gauge{top:26%;width:88px}#spd b{font-size:30px}#dash{width:24vw}}
 @media (prefers-reduced-motion:reduce){#msg.on{animation-duration:1.2s;animation-timing-function:steps(1,end)}}

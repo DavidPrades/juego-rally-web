@@ -3,12 +3,15 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V();
 
 // Moto y piloto con primitivas. Miran a +Z; el origen está en el suelo, entre las ruedas.
 export function makeRig(col = {}, ghost = false) {
-  const c = { body: 0xff5a1f, accent: 0x12d6c5, suit: 0xf4f1e8, dark: 0x1d2027, ...col };
+  const c = { body: 0xff5a1f, accent: 0x12d6c5, suit: 0xf4f1e8, dark: 0x1d2027, helmet: 0xff5a1f, suit2: 0xf4f1e8, jersey: 0xff5a1f, ...col };
   const mats = {};
   const mat = (color, o = {}) => mats[color + JSON.stringify(o)] ??= ghost
     ? new THREE.MeshBasicMaterial({ color: 0xbdf6ff, transparent: true, opacity: .2, depthWrite: false })
     : new THREE.MeshStandardMaterial({ color, roughness: .55, flatShading: true, ...o });
   const steel = mat(0xb9bec8, { metalness: .6, roughness: .35 }), dark = mat(c.dark), body = mat(c.body), acc = mat(c.accent), suit = mat(c.suit);
+  // Materiales propios para poder repintar en el garaje sin que se tiñan otras piezas
+  const own = color => ghost ? mat(color) : new THREE.MeshStandardMaterial({ color, roughness: .55, flatShading: true });
+  const paint = { body, helmet: own(c.helmet), suit: own(c.suit2), jersey: own(c.jersey) };
   const mesh = (g, m, p, parent) => { const o = new THREE.Mesh(g, m); if (p) o.position.copy(p); o.castShadow = !ghost; parent.add(o); return o; };
   const box = (w, h, d, m, p, parent, rx = 0) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, p, parent); o.rotation.x = rx; return o; };
   // Pieza afinada: el extremo +Z más estrecho
@@ -51,14 +54,14 @@ export function makeRig(col = {}, ghost = false) {
   limb(.03, .03, steel, bike, V(.12, .6, .25), V(.17, .72, -.25));
 
   // Piloto
-  const torso = mesh(new THREE.CylinderGeometry(.21, .15, 1, 7), suit, null, rider), chest = box(.38, .3, .27, body, null, rider);
+  const torso = mesh(new THREE.CylinderGeometry(.21, .15, 1, 7), paint.suit, null, rider), chest = box(.38, .3, .27, paint.jersey, null, rider);
   const hip = box(.3, .2, .26, dark, null, rider);
   const head = new THREE.Group(); rider.add(head);
-  mesh(new THREE.IcosahedronGeometry(.185, 1), body, null, head).scale.set(.92, 1, 1.1);
+  mesh(new THREE.IcosahedronGeometry(.185, 1), paint.helmet, null, head).scale.set(.92, 1, 1.1);
   box(.24, .11, .08, dark, V(0, .02, .16), head); box(.18, .1, .16, suit, V(0, -.11, .17), head); box(.25, .025, .2, acc, V(0, .15, .22), head, -.15);
   const L = [-1, 1].map(k => ({ k,
-    thigh: limb(.095, .075, suit, rider), shin: limb(.065, .08, dark, rider), foot: box(.1, .1, .28, dark, V(k * .2, .5, -.02), rider),
-    arm: limb(.065, .055, suit, rider), fore: limb(.055, .045, body, rider), hand: mesh(new THREE.IcosahedronGeometry(.06, 0), dark, null, rider) }));
+    thigh: limb(.095, .075, paint.suit, rider), shin: limb(.065, .08, dark, rider), foot: box(.1, .1, .28, dark, V(k * .2, .5, -.02), rider),
+    arm: limb(.065, .055, paint.suit, rider), fore: limb(.055, .045, paint.jersey, rider), hand: mesh(new THREE.IcosahedronGeometry(.06, 0), dark, null, rider) }));
   const joint = (a, b, len, dir) => { // articulación entre dos puntos
     const d = a.distanceTo(b), h = Math.sqrt(Math.max(0, len * len - d * d / 4));
     return a.clone().add(b).multiplyScalar(.5).addScaledVector(dir, h);
@@ -77,5 +80,7 @@ export function makeRig(col = {}, ghost = false) {
     }
   };
   pose(0, 0, 0, 0);
-  return { bike, rider, pose, spin(a) { front.rotation.x += a; back.rotation.x += a; } };
+  // Colores elegidos en el garaje
+  const dress = look => { if (ghost) return; paint.body.color.set(look.body.color); paint.helmet.color.set(look.helmet.color); paint.suit.color.set(look.suit.color); paint.jersey.color.set(look.suit.extra); };
+  return { bike, rider, pose, dress, spin(a) { front.rotation.x += a; back.rotation.x += a; } };
 }

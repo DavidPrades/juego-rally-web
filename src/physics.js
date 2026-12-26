@@ -17,7 +17,7 @@ export class Bike {
     Object.assign(this, {
       x: p.x, z: p.z, yaw: p.yaw, s, d: 0, y: this.track.ground(p.x, p.z, s),
       vx: Math.sin(p.yaw) * speed, vz: Math.cos(p.yaw) * speed, vy: 0,
-      pitch: 0, pitchVel: 0, steer: 0, lean: 0, whip: 0, whipMax: 0, rot: 0,
+      pitch: 0, pitchVel: 0, steer: 0, lean: 0, whip: 0, whipMin: 0, whipMax: 0, rot: 0, soil: null,
       grounded: true, airT: 0, down: 0, boosting: false, braking: false, slip: 0, off: false, drift: 0, dir: 0, tier: 0, brakeT: 0, upLock: false, downLock: false,
     });
     this.pitch = this.slope();
@@ -108,19 +108,20 @@ export class Bike {
       if (this.drift >= TIERS[this.tier]) this.events.push({ type: 'tier', tier: ++this.tier });
     }
     if (this.boosting) this.turbo = Math.max(0, this.turbo - .42 * dt);
-    const vmax = (this.off ? 22 : (this.boosting ? 38 : 29) * (1 + this.flow * .025)) * this.power, acc = this.boosting ? 30 : 18;
-    f += (this.braking ? (sliding ? -4 : f > 6 ? (this.brakeT < .18 ? -9 : -26) : 0) : Math.max(this.off ? -12 : -5, acc * (1 - f / vmax))) * dt;
+    const soil = this.soil = t.soil(this.s, this.d);
+    const vmax = Math.min(this.off ? 22 : (this.boosting ? 38 : 29) * (1 + this.flow * .025), soil ? soil.vmax : 99) * this.power, acc = this.boosting ? 30 : 18;
+    f += (this.braking ? (sliding ? -4 : f > 6 ? (this.brakeT < .18 ? -9 : -26) : 0) : Math.max(this.off ? -12 : soil ? -soil.drag : -5, acc * (1 - f / vmax))) * dt;
     const sl = this.slope();
     f -= G * .3 * Math.sin(sl) * dt;
 
     const k = t.curv(this.s), inBerm = -Math.sign(k) * this.d > 2 && Math.abs(k) > .012;
-    const rate = (2.7 - 1.15 * clamp(f / 34, 0, 1)) * (this.braking && !sliding ? 1.45 : 1) * (inBerm ? 1.2 : 1) * clamp(f / 5, 0, 1);
+    const rate = (2.7 - 1.15 * clamp(f / 34, 0, 1)) * (this.braking && !sliding ? 1.45 : 1) * (inBerm ? 1.2 : 1) * (soil ? soil.turn : 1) * clamp(f / 5, 0, 1);
     const turn = sliding ? this.dir * (.57 + .42 * this.steer * this.dir) : this.steer;
     this.yaw -= turn * rate * dt;
     // Ayuda suave: sin girar, la moto tiende a seguir la pista
     if (!inp.steer && !sliding) this.yaw += clamp(wrap(t.pos(this.s).yaw - this.yaw), -.6, .6) * 1.4 * dt;
 
-    const grip = (sliding ? 3.2 : this.braking ? 4 : 7.5) * (inBerm ? 1.35 : 1), l0 = Math.abs(l);
+    const grip = (sliding ? 3.2 : this.braking ? 4 : 7.5) * (inBerm ? 1.35 : 1) * (soil ? soil.grip : 1), l0 = Math.abs(l);
     l *= Math.exp(-grip * dt); f += (l0 - Math.abs(l)) * .35; this.slip = l;
     sx = Math.sin(this.yaw); cx = Math.cos(this.yaw);
     this.vx = sx * f + cx * l; this.vz = cx * f - sx * l;
@@ -134,7 +135,7 @@ export class Bike {
     if (vy - gvy > .55 && gap() > .1) {
       const kick = this.endDrift() / (this.speed || 1); this.vx *= 1 + kick; this.vz *= 1 + kick;
       this.grounded = false; this.vy = vy; this.y += vy * dt;
-      this.airT = 0; this.rot = 0; this.whipMax = 0; this.pitchVel = .2;
+      this.airT = 0; this.rot = 0; this.whipMin = this.whipMax = 0; this.soil = null; this.pitchVel = .2;
       this.upLock = inp.up; this.downLock = inp.down; this.boosting = this.braking = false;
       this.events.push({ type: 'jump' });
     } else {
@@ -152,7 +153,8 @@ export class Bike {
     else this.pitchVel *= Math.exp(-8 * dt);
     this.pitch += this.pitchVel * dt; this.rot += this.pitchVel * dt;
     this.whip += (this.steer - this.whip) * (1 - Math.exp(-6 * dt));
-    this.whipMax = Math.max(this.whipMax, Math.abs(this.whip));
+    this.whipMax = Math.max(this.whipMax, this.whip);
+    this.whipMin = Math.min(this.whipMin, this.whip);
     this.lean *= Math.exp(-4 * dt);
     const turn = -this.steer * .35 * dt, co = Math.cos(turn), si = Math.sin(turn);
     this.yaw += turn;
@@ -170,14 +172,15 @@ export class Bike {
       const sideways = Math.abs(this.whip) > .8;
       if (diff > .95 || imp > 28) { this.crash(); return; }
       const q = diff < .2 && imp < 17 && !sideways ? 'perfect' : diff < .38 && !sideways ? 'good' : 'rough';
-      const whip = this.whipMax > .7 && !sideways;
+      const whip = Math.max(this.whipMax, -this.whipMin) > .7 && !sideways;
+      const whip2 = this.whipMax > .7 && this.whipMin < -.7 && !sideways;   // a un lado y luego al otro
       let mul = 1 - clamp((imp - 11) * .025, 0, .4);
       if (q === 'rough') mul *= .8; else if (q === 'perfect') { mul = Math.max(mul, 1) * 1.08; this.clean++; }
       this.flow = q === 'rough' ? 0 : Math.min(6, this.flow + (q === 'perfect' ? 1 : 0) + (flips || whip ? 1 : 0));
       this.vx *= mul; this.vz *= mul;
       this.turbo = Math.min(1, this.turbo + (q === 'perfect' ? .3 : q === 'good' ? .1 : 0) + (q === 'rough' ? 0 : flips * .5 + (whip ? .15 : 0)));
       this.flips += flips;
-      this.events.push({ type: 'land', q, imp, diff, flips, back: this.rot > 0, whip, airT: this.airT, s: this.s });
+      this.events.push({ type: 'land', q, imp, diff, flips, back: this.rot > 0, whip, whip2, airT: this.airT, s: this.s });
     }
     this.pitch = wrap(this.pitch); this.vy = clamp(gvy, -25, 25);
   }

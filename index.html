@@ -34,9 +34,11 @@
 <main id="menu">
   <section id="home">
     <h1>La Cantera</h1>
-    <p class="sub">Prototipo de motocross. El gas va solo: derrapa, vuela y clava la caída.</p>
+    <p class="sub"></p>
+    <div id="tracks" role="group" aria-label="Pista"></div>
     <button class="go" data-a="play">Correr</button>
     <p id="best"></p><p id="rival"></p>
+    <button class="alt" data-a="garage">Garaje</button>
     <dl class="keys">
       <div><dt>Girar</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
       <div><dt>Turbo · inclinar adelante en el aire</dt><dd><kbd>↑</kbd></dd></div>
@@ -45,18 +47,26 @@
     </dl>
     <p class="tip"><b>Derrapa</b> en las curvas para cargar turbo. <b>Clava</b> los saltos seguidos para subir el ritmo y correr más.</p>
   </section>
+  <section id="garage" hidden>
+    <h1>Garaje</h1>
+    <div id="parts"></div>
+    <button class="go" data-a="home">Listo</button>
+  </section>
   <section id="paused" hidden>
     <h1>Pausa</h1>
     <button class="go" data-a="resume">Seguir</button>
     <button class="alt" data-a="play">Volver a empezar</button>
+    <button class="alt" data-a="home">Menú y pistas</button>
   </section>
   <section id="end" hidden>
     <p id="medal"></p>
     <h1 id="final"></h1>
     <p id="diff"></p>
+    <p id="style"></p>
     <p id="stats"></p>
     <button class="go" data-a="play">Otra vez</button>
     <p id="goal"></p>
+    <button class="alt" data-a="home">Menú, pistas y garaje</button>
   </section>
   <div id="opts"><button id="tips" class="alt" data-a="tips"></button><button id="snd" class="alt" data-a="sound"></button></div>
 </main>

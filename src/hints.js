@@ -17,6 +17,7 @@ export function makeHints(el, touchPad, save = true) {
     const t = document.body.classList.contains('touch'), down = t ? '[DERRAPE]' : '[↓]', up = t ? '[TURBO]' : '[↑]';
     if (b.down > 0) return null;
     if (b.off && b.grounded) return ['off', ['Rozas la valla: así vas más lento']];
+    if (b.soil && b.grounded) return [b.soil.kind, [b.soil.hint]];
     if (!b.grounded) {
       const air = pred ? b.airT + pred.t : 0;
       if (air > .85 && !known('land')) {
