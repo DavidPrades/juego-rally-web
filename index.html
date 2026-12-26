@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1a12">
+<title>Prototipo motocross</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="cv" aria-label="Carrera de motocross"></canvas>
+
+<div id="hud" hidden>
+  <div id="top"><div id="time">0:00.00</div><div id="split"></div></div>
+  <div id="prog"><i></i></div>
+  <button id="pause" aria-label="Pausa"><i></i><i></i></button>
+  <div id="hint"></div>
+  <div id="msg" role="status"></div>
+  <svg id="gauge" viewBox="-60 -60 120 120" aria-hidden="true">
+    <circle r="54"/><line id="gT" x1="-46" x2="46"/>
+    <g id="gB"><circle cx="-21" cy="-11" r="10"/><circle cx="21" cy="-11" r="10"/><path d="M-21-11 -4-24 14-26 21-11M14-26 9-35"/></g>
+  </svg>
+  <div id="dash"><div id="flow"></div><div id="spd"><b>0</b> km/h</div><div id="turbo"><i></i><span>TURBO</span></div></div>
+  <div id="touch">
+    <button data-k="left" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+    <button data-k="right" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    <button data-k="down"><b>DERRAPE</b><small>atrás en el aire</small></button>
+    <button data-k="up"><b>TURBO</b><small>adelante en el aire</small></button>
+  </div>
+</div>
+
+<main id="menu">
+  <section id="home">
+    <h1>La Cantera</h1>
+    <p class="sub">Prototipo de motocross. El gas va solo: derrapa, vuela y clava la caída.</p>
+    <button class="go" data-a="play">Correr</button>
+    <p id="best"></p><p id="rival"></p>
+    <dl class="keys">
+      <div><dt>Girar</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div><dt>Turbo · inclinar adelante en el aire</dt><dd><kbd>↑</kbd></dd></div>
+      <div><dt>Freno · con giro, derrape · atrás en el aire</dt><dd><kbd>↓</kbd></dd></div>
+      <div><dt>Volver a empezar</dt><dd><kbd>R</kbd></dd></div>
+    </dl>
+    <p class="tip"><b>Derrapa</b> en las curvas para cargar turbo. <b>Clava</b> los saltos seguidos para subir el ritmo y correr más.</p>
+  </section>
+  <section id="paused" hidden>
+    <h1>Pausa</h1>
+    <button class="go" data-a="resume">Seguir</button>
+    <button class="alt" data-a="play">Volver a empezar</button>
+  </section>
+  <section id="end" hidden>
+    <p id="medal"></p>
+    <h1 id="final"></h1>
+    <p id="diff"></p>
+    <p id="stats"></p>
+    <button class="go" data-a="play">Otra vez</button>
+    <p id="goal"></p>
+  </section>
+  <div id="opts"><button id="tips" class="alt" data-a="tips"></button><button id="snd" class="alt" data-a="sound"></button></div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
