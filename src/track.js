@@ -92,7 +92,26 @@ export const NOCHE = {
   ],
 };
 
-export const PISTAS = [CANTERA, BOSQUE, DUNAS, NOCHE];
+// Siempre avanza hacia el mismo lado, para que el mar quede a la izquierda toda la carrera
+export const COSTA = {
+  id: 'costa', slug: 'costa', v: 1, name: 'La Costa', theme: 'costa', relief: { amp: .5, freq: 1 },
+  sub: 'Por el borde del mar: curvas largas, saltos y vistas.',
+  segs: [
+    { l: 170, j: [{ at: 70, h: 2, up: 9, top: 15, down: 20 }] },
+    { a: 35, r: 60 }, { a: -35, r: 60 },
+    { l: 150, j: [{ at: 50, h: 3, up: 11, top: 25, down: 30 }] },
+    { a: -45, r: 55 }, { a: 45, r: 55 },
+    { l: 130, j: [{ at: 30, n: 5, p: 8, h: .65 }] },
+    { a: 50, r: 45 }, { a: -100, r: 45 }, { a: 50, r: 45 },
+    { l: 180, j: [{ at: 60, h: 4.2, up: 13, top: 30, down: 38, gap: .6 }] },
+    { a: -40, r: 50 }, { a: 40, r: 50 },
+    { l: 120, j: [{ at: 40, h: 2.2, up: 9, top: 17, down: 22 }] },
+    { a: 40, r: 50 }, { a: -40, r: 50 },
+    { l: 200, j: [{ at: 70, h: 4.5, up: 13, top: 34, down: 40 }] },
+  ],
+};
+
+export const PISTAS = [CANTERA, BOSQUE, DUNAS, NOCHE, COSTA];
 export const bySlug = slug => PISTAS.find(p => p.slug === slug) || CANTERA;
 
 export function natural(x, z) {

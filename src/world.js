@@ -77,15 +77,22 @@ export function makeWorld(scene, track) {
   const xs = track.X, zs = track.Z, x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, far = (x, z) => Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(z0 - z, z - z1, 0));
   const hill = (x, z) => { const f = Math.max(0, far(x, z) - 45); return natural(x, z) + Math.min(1, f / 260) * th.hills * (55 + 38 * Math.sin(x * .019 + 2) * Math.cos(z * .023) + 14 * Math.sin(x * .06 - z * .05)); };
+  // Costa: a la izquierda de la pista el terreno baja hasta el mar. La pista siempre avanza en z
+  const SEA = -6, shore = z => { let i = 0; while (i < track.n - 1 && zs[i] < z) i++; return xs[i] + 19; };
+  const shores = th.sea ? Array.from({ length: Math.ceil((z1 - z0 + 800) / 4) + 1 }, (_, i) => shore(z0 - 400 + i * 4)) : null;
+  const edge = z => shores[Math.max(0, Math.min(shores.length - 1, Math.round((z - z0 + 400) / 4)))];
+  const slopeToSea = (x, z) => th.sea ? Math.max(0, Math.min(1, (x - edge(z)) / 26)) : 0;
+  const land = (x, z) => { const e = slopeToSea(x, z), k = e * e * (3 - 2 * e); return k ? hill(x, z) * (1 - k) - 11 * k : hill(x, z); };
   const cell = 5, sx = Math.ceil((x1 - x0 + 620) / cell), sz = Math.ceil((z1 - z0 + 620) / cell);
   const near = (x, z) => { let q = 1e9; for (let i = 0; i < track.n; i += 3) { const e = (x - xs[i]) ** 2 + (z - zs[i]) ** 2; if (e < q) q = e; } return Math.sqrt(q); };
   const tg = new THREE.PlaneGeometry(sx * cell, sz * cell, sx, sz); tg.rotateX(-Math.PI / 2); tg.translate(cx, 0, cz);
   const tp = tg.attributes.position, tc = [], rock = C(th.rock), rock2 = C(th.rock2);
   for (let i = 0; i < tp.count; i++) {
     const x = tp.getX(i) , z = tp.getZ(i), f = far(x, z), n = f < 20 ? near(x, z) : 99;
-    tp.setY(i, hill(x, z) - (n < 8.5 ? 7 : n < 17 ? .3 : 0));
+    tp.setY(i, land(x, z) - (n < 8.5 ? 7 : n < 17 ? .3 : 0));
     col.copy(grass).lerp(grass2, rand() * .7);
     if (f > 60) col.lerp(rand() < .5 ? rock : rock2, Math.min(1, (f - 60) / 90) * (.6 + rand() * .4));
+    if (th.sea && x > edge(z) - 5) col.set(th.beach).lerp(grass2, rand() * .15);
     if (f < 20) lit(col, x, z);
     tc.push(col.r, col.g, col.b);
   }
@@ -104,12 +111,16 @@ export function makeWorld(scene, track) {
     const x = x0 - 130 + rand() * (x1 - x0 + 260), z = z0 - 130 + rand() * (z1 - z0 + 260), n = near(x, z), t = rand();
     const clump = Math.sin(x * .045) * Math.cos(z * .05) > -.15;
     const p = { x, z, y: hill(x, z), r: rand() * 6 };
+    if (th.sea && x > edge(z) - 3) continue;
     if (t < th.trees && n > 21 && (clump || th.tree === 'abeto')) trees.push({ ...p, k: .8 + rand() * .8 });
     else if (t < th.trees + th.rocks && n > 18) rocks.push({ ...p, k: .5 + rand() * rand() * 3 });
     else if (t > 1 - th.bushes && n > 12 && n < 60) bushes.push({ ...p, y: p.y - .1, k: .4 + rand() * .8, c: th.bush[rand() < .5 ? 0 : 1] });
   }
   const trunk = solid(th.trunk), leaf = solid(th.leaf), leaf2 = solid(th.leaf2);
-  if (th.tree === 'abeto') {
+  if (th.tree === 'palmera') {
+    inst(new THREE.CylinderGeometry(.18, .32, 6, 6).translate(0, 3, 0), trunk, trees);
+    for (let i = 0; i < 6; i++) inst(new THREE.ConeGeometry(.5, 3.2, 4).scale(1, 1, .25).rotateZ(-1.85).translate(1.45, 5.9, 0).rotateY(i * Math.PI / 3), i % 2 ? leaf : leaf2, trees);
+  } else if (th.tree === 'abeto') {
     inst(new THREE.CylinderGeometry(.18, .34, 3, 5).translate(0, 1.4, 0), trunk, trees);
     inst(new THREE.ConeGeometry(2.3, 4.2, 7).translate(0, 4.3, 0), leaf, trees);
     inst(new THREE.ConeGeometry(1.6, 3.4, 7).translate(0, 6.4, 0), leaf2, trees);
@@ -125,6 +136,26 @@ export function makeWorld(scene, track) {
   }
   inst(new THREE.DodecahedronGeometry(1, 0).scale(1, .7, 1.2), solid(th.stone), rocks);
   inst(new THREE.IcosahedronGeometry(.9, 0).scale(1, .8, 1), solid(0xffffff), bushes, false);
+
+  // Mar, espuma en la orilla, veleros y un faro
+  let sea = null, foam = null;
+  if (th.sea) {
+    const g = new THREE.PlaneGeometry(1800, 1800, 90, 90).rotateX(-Math.PI / 2), c = [], a = C(th.sea), b = C(th.sea2);
+    for (let i = 0; i < g.attributes.position.count; i++) { col.copy(a).lerp(b, rand() ** 3); c.push(col.r, col.g, col.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    sea = new THREE.Mesh(facet(g), trackMat); sea.position.y = SEA; scene.add(sea);
+    const waves = [], boats = [];
+    for (let z = z0 - 150; z < z1 + 250; z += 5) { let x = edge(z); while (land(x, z) > SEA && x < edge(z) + 30) x += .5; waves.push({ x: x + .6 + rand(), z, y: SEA + .06, r: Math.atan2(edge(z + 4) - edge(z - 4), 8), k: 1 }); }
+    foam = inst(new THREE.BoxGeometry(1.4, .08, 5.4), new THREE.MeshBasicMaterial({ color: 0xf4fbff }), waves, false);
+    for (let z = z0 + 60; z < z1 + 200; z += 130) boats.push({ x: edge(z) + 60 + rand() * 110, z: z + rand() * 60, y: SEA, r: rand() * 6, k: 1 + rand() * .6 });
+    inst(new THREE.BoxGeometry(1.6, .9, 5).translate(0, .4, 0), solid(0xc93a4b), boats, false);
+    inst(new THREE.ConeGeometry(1.8, 7, 3).scale(.12, 1, 1).translate(0, 4.6, 0), solid(0xfffaf0), boats, false);
+    const z = z1 + 40, lx = edge(z) + 12, house = [{ x: lx, z, y: SEA - 1 }];
+    inst(new THREE.CylinderGeometry(5, 7, 4, 7).translate(0, 2, 0), solid(0x9b8d7a), house, false);
+    inst(new THREE.CylinderGeometry(1.6, 2.6, 16, 10).translate(0, 12, 0), solid(0xf4f1e8), house, false);
+    inst(new THREE.CylinderGeometry(2, 2.1, 3, 10).translate(0, 13, 0), solid(0xe2491a), house, false);
+    inst(new THREE.ConeGeometry(2.3, 2.6, 10).translate(0, 21.3, 0), solid(0xe2491a), house, false);
+  }
 
   // Valla baja a ras de pista: marca hasta dónde se puede llegar
   const fence = [];
@@ -202,6 +233,7 @@ export function makeWorld(scene, track) {
   return { theme: th, update(p, time, yaw) {
     if (head) { const x = Math.sin(yaw), z = Math.cos(yaw); head.position.set(p.x + x * .7, p.y + 1.5, p.z + z * .7); head.target.position.set(p.x + x * 14, p.y - .5, p.z + z * 14); }
     sky.position.set(p.x, 0, p.z);
+    if (sea) { sea.position.set(p.x, SEA + Math.sin(time * 1.3) * .12, p.z); foam.position.x = Math.sin(time * 1.6) * .5; }
     sun.target.position.copy(p); sun.position.copy(p).addScaledVector(sunDir, 80);
     for (const a of arms) a.position.y = Math.max(0, Math.sin(time * 9)) * .12; bodies.position.y = Math.max(0, Math.sin(time * 9)) * .05;
   } };

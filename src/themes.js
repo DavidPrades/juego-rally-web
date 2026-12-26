@@ -25,6 +25,14 @@ export const THEMES = {
     tree: 'cactus', trunk: 0x4f7d4a, leaf: 0x5d8f52, bush: [0xa89a55, 0xbfa865], trees: .035, rocks: .02, bushes: .07,
     dust: 0xe3bd7c, clod: 0xb98445,
   },
+  costa: {
+    ...CANTERA, haze: 0xcfe8ee, mid: 0x8fd0ea, top: 0x2377c9, fog: [170, 700],
+    hemi: [0xe0f4ff, 0xb08a5a, 1.5], sun: [0xfff0cc, 3],
+    dirt: 0xb9774a, dirtD: 0x955832, dirtL: 0xdca372, lip: 0xf2c592, grass: 0x7fa552, grass2: 0xa8b866,
+    rock: 0x8f9a6a, rock2: 0xb9a878, stone: 0xb9a48c, hills: .6,
+    sea: 0x1486b4, sea2: 0x3fc0cf, beach: 0xf0d8a0,
+    tree: 'palmera', trunk: 0x8a6440, leaf: 0x3f8a4a, leaf2: 0x57a557, bush: [0x5f8f45, 0x8fae55], trees: .07, rocks: .05, bushes: .22,
+  },
   noche: {
     ...CANTERA, night: true, haze: 0x141b33, mid: 0x172044, top: 0x070a1c, fog: [80, 360],
     hemi: [0x7f93d8, 0x2a2440, 1.05], sun: [0x9db4ff, 1.1],
