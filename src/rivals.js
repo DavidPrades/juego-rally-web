@@ -1,6 +1,6 @@
 // Rivales: el piloto automático corre de verdad con la misma física. Su tiempo es la medalla.
-import { Bike, DT } from './physics.js';
-import { pilot } from './pilot.js';
+import { Bike, DT } from './physics.js?v=5ca1bb9';
+import { pilot } from './pilot.js?v=5ca1bb9';
 export const RATE = 15;
 export const sample = b => [b.x, b.y, b.z, b.yaw + b.whip * .9, b.pitch, b.lean + b.whip * .6, b.s].map(v => Math.round(v * 100) / 100);
 const LEVELS = [['Bronce', .86, { air: false }, 0xe08a4a], ['Plata', .88, {}, 0xe6eef2], ['Oro', .96, { turbo: true }, 0xffcf45]];

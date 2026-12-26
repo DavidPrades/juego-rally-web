@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js';
-import { Bike, DT, G, wrap } from './physics.js';
-import { makeWorld, makeDust } from './world.js';
-import { makeRig } from './bikemodel.js';
-import { makeAudio } from './audio.js';
-import { pilot } from './pilot.js';
-import { makeHints } from './hints.js';
-import { makeRivals, sample, RATE } from './rivals.js';
-import { makeStyle } from './score.js';
-import { PARTS, unlocked, needText, chosen } from './garage.js';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=5ca1bb9';
+import { Bike, DT, G, wrap } from './physics.js?v=5ca1bb9';
+import { makeWorld, makeDust } from './world.js?v=5ca1bb9';
+import { makeRig } from './bikemodel.js?v=5ca1bb9';
+import { makeAudio } from './audio.js?v=5ca1bb9';
+import { pilot } from './pilot.js?v=5ca1bb9';
+import { makeHints } from './hints.js?v=5ca1bb9';
+import { makeRivals, sample, RATE } from './rivals.js?v=5ca1bb9';
+import { makeStyle } from './score.js?v=5ca1bb9';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=5ca1bb9';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
