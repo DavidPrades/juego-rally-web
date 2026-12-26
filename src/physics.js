@@ -1,5 +1,5 @@
 // Física arcade de la moto, a paso fijo y sin gráficos.
-import { W } from './track.js?v=5ca1bb9';
+import { W } from './track.js?v=11';
 export const DT = 1 / 120, G = 20;
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

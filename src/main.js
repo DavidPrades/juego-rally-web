@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=5ca1bb9';
-import { Bike, DT, G, wrap } from './physics.js?v=5ca1bb9';
-import { makeWorld, makeDust } from './world.js?v=5ca1bb9';
-import { makeRig } from './bikemodel.js?v=5ca1bb9';
-import { makeAudio } from './audio.js?v=5ca1bb9';
-import { pilot } from './pilot.js?v=5ca1bb9';
-import { makeHints } from './hints.js?v=5ca1bb9';
-import { makeRivals, sample, RATE } from './rivals.js?v=5ca1bb9';
-import { makeStyle } from './score.js?v=5ca1bb9';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=5ca1bb9';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=11';
+import { Bike, DT, G, wrap } from './physics.js?v=11';
+import { makeWorld, makeDust } from './world.js?v=11';
+import { makeRig } from './bikemodel.js?v=11';
+import { makeAudio } from './audio.js?v=11';
+import { pilot } from './pilot.js?v=11';
+import { makeHints } from './hints.js?v=11';
+import { makeRivals, sample, RATE } from './rivals.js?v=11';
+import { makeStyle } from './score.js?v=11';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=11';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -273,6 +273,13 @@ function draw(dt) {
 }
 document.querySelector('#home h1').textContent = pista.name; document.querySelector('#home .sub').textContent = pista.sub;
 bestText(); show('home');
+// La versión la pone publicar.sh. Si la web ya tiene otra, se recarga sola (una vez) para no quedarse con la copia guardada
+const version = new URL(import.meta.url).searchParams.get('v');
+$('ver').textContent = version ? `Versión ${version}` : 'Versión local';
+if (version) fetch('index.html', { cache: 'reload' }).then(r => r.text()).then(html => {
+  const last = html.match(/main\.js\?v=(\w+)/)?.[1];
+  if (last && last !== version && state === 'menu' && sessionStorage.getItem('mx-version') !== last) { sessionStorage.setItem('mx-version', last); location.reload(); }
+}).catch(() => { /* sin conexión: se juega con la que hay */ });
 if (params.has('debug')) window.mx = { bike, tick, play, renderer, get state() { return state; }, get time() { return time; } };
 if (auto) play();
 requestAnimationFrame(frame);
