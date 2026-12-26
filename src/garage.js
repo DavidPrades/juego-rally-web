@@ -3,10 +3,10 @@ const LEVEL = ['', 'bronce', 'plata', 'oro'];
 // need = [nivel de medalla, en cuántas pistas]
 const colors = list => list.map(([id, name, color, need, extra]) => ({ id, name, color, need, extra }));
 export const PARTS = [
-  { key: 'body', label: 'Moto', opts: colors([['naranja', 'Naranja', 0xf4600f], ['azul', 'Azul', 0x1746c8, [1, 1]], ['verde', 'Verde', 0x3f9c1c, [2, 1]], ['oro', 'Dorada', 0xd9920f, [3, 2]]]) },
-  { key: 'helmet', label: 'Casco', opts: colors([['naranja', 'Naranja', 0xf4600f], ['blanco', 'Blanco', 0xdedbd2, [1, 1]], ['rosa', 'Rosa', 0xe01f7c, [1, 3]], ['oro', 'Dorado', 0xd9920f, [3, 1]]]) },
+  { key: 'body', label: 'Moto', opts: colors([['naranja', 'Naranja', 0xf05408], ['azul', 'Azul', 0x1746c8, [1, 1]], ['verde', 'Verde', 0x3f9c1c, [2, 1]], ['oro', 'Dorada', 0xd9920f, [3, 2]]]) },
+  { key: 'helmet', label: 'Casco', opts: colors([['naranja', 'Naranja', 0xf05408], ['blanco', 'Blanco', 0xdedbd2, [1, 1]], ['rosa', 'Rosa', 0xe01f7c, [1, 3]], ['oro', 'Dorado', 0xd9920f, [3, 1]]]) },
   // extra = color de la camiseta
-  { key: 'suit', label: 'Traje', opts: colors([['claro', 'Claro', 0xdedbd2, null, 0xf4600f], ['noche', 'Negro', 0x262a33, [1, 2], 0x12b8aa], ['rojo', 'Rojo', 0xb01f33, [2, 2], 0xdedbd2], ['campeon', 'Campeón', 0xdedbd2, [3, 4], 0xd9920f]]) },
+  { key: 'suit', label: 'Traje', opts: colors([['claro', 'Claro', 0xdedbd2, null, 0xf05408], ['noche', 'Negro', 0x262a33, [1, 2], 0x12b8aa], ['rojo', 'Rojo', 0xb01f33, [2, 2], 0xdedbd2], ['campeon', 'Campeón', 0xdedbd2, [3, 4], 0xd9920f]]) },
 ];
 // medals = { idDePista: nivel }
 export const unlocked = (opt, medals) => !opt.need || Object.values(medals).filter(m => m >= opt.need[0]).length >= opt.need[1];

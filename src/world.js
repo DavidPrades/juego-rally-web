@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { W } from './track.js?v=16';
-import { THEMES } from './themes.js?v=16';
+import { W } from './track.js?v=17';
+import { THEMES } from './themes.js?v=17';
 
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const C = h => new THREE.Color(h);
@@ -184,10 +184,11 @@ export function makeWorld(scene, track) {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = `italic 900 ${h * .74}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h * .54);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t });
   };
+  const gates = [];
   const arch = (s, text, color, hex) => {
     const g = new THREE.Group(), p = track.pos(s), mt = solid(color); g.position.set(p.x, track.ground(p.x, p.z, s), p.z); g.rotation.y = p.yaw;
-    for (const x of [-8.2, 8.2]) { const o = new THREE.Mesh(new THREE.BoxGeometry(1.3, 9, 1.3), mt); o.position.set(x, 3.2, 0); o.castShadow = true; g.add(o); }
-    const o = new THREE.Mesh(new THREE.BoxGeometry(17.7, 1.9, 1.3), [mt, mt, mt, mt, mt, label(text, hex, '#fff6e6')]); o.position.y = 7.4; o.castShadow = true; g.add(o); scene.add(g);
+    for (const x of [-8.2, 8.2]) { const o = new THREE.Mesh(new THREE.BoxGeometry(1.3, 9, 1.3), mt); o.position.set(x, 3.2, 0); o.castShadow = true; gates.push(o); g.add(o); }
+    const o = new THREE.Mesh(new THREE.BoxGeometry(17.7, 1.9, 1.3), [mt, mt, mt, mt, mt, label(text, hex, '#fff6e6')]); o.position.y = 7.4; o.castShadow = true; gates.push(o); g.add(o); scene.add(g);
   };
   arch(track.start + 5, 'SALIDA', 0xe2491a, '#e2491a'); arch(track.finish, 'META', 0x0c9c90, '#0c9c90');
   track.feats.forEach((f, i) => { if (f.n) return;
@@ -229,12 +230,15 @@ export function makeWorld(scene, track) {
     head = new THREE.SpotLight(0xfff2d8, 45, 48, .55, .7, 1); scene.add(head, head.target);
   }
 
-  const sunDir = new THREE.Vector3(-.62, .62, .48).normalize();
-  return { theme: th, update(p, time, yaw) {
+  const sunDir = new THREE.Vector3(-.62, .62, .48).normalize(), showDir = new THREE.Vector3();
+  return { theme: th, update(p, time, yaw, show) {
     if (head) { const x = Math.sin(yaw), z = Math.cos(yaw); head.position.set(p.x + x * .7, p.y + 1.5, p.z + z * .7); head.target.position.set(p.x + x * 14, p.y - .5, p.z + z * 14); }
     sky.position.set(p.x, 0, p.z);
     if (sea) { sea.position.set(p.x, SEA + Math.sin(time * 1.3) * .12, p.z); foam.position.x = Math.sin(time * 1.6) * .5; }
-    sun.target.position.copy(p); sun.position.copy(p).addScaledVector(sunDir, 80);
+    // En el menú, el sol da a la moto por delante y el arco de salida no le hace sombra
+    if (show) showDir.set(Math.sin(yaw + .25), .85, Math.cos(yaw + .25)).normalize();
+    for (const o of gates) o.castShadow = !show;
+    sun.target.position.copy(p); sun.position.copy(p).addScaledVector(show ? showDir : sunDir, 80);
     for (const a of arms) a.position.y = Math.max(0, Math.sin(time * 9)) * .12; bodies.position.y = Math.max(0, Math.sin(time * 9)) * .05;
   } };
 }

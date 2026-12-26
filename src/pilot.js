@@ -1,5 +1,5 @@
 // Piloto automático compartido por las pruebas y por ?auto
-import { wrap } from './physics.js?v=16';
+import { wrap } from './physics.js?v=17';
 export function pilot(b, { air = true, turbo = false, flip = false } = {}) {
   const t = b.track, ahead = Math.min(t.L, b.s + 7 + b.speed * .35), a = t.pos(ahead, t.line(ahead));
   const e = wrap(Math.atan2(a.x - b.x, a.z - b.z) - b.yaw);

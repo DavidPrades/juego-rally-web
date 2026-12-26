@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { weather, weathered, bikeGrime, riderGrime } from './realism.js?v=16';
-import { loft, patch, plate, disc, sheet, tube, bar, block, ball, ring, kit } from './shapes.js?v=16';
+import { weather, weathered, bikeGrime, riderGrime } from './realism.js?v=17';
+import { loft, patch, plate, disc, sheet, tube, bar, block, ball, ring, kit } from './shapes.js?v=17';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V();
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const SIDES = [-1, 1];
@@ -31,10 +31,10 @@ function makeDecals() {
       g.strokeStyle = white; g.lineWidth = 3; g.beginPath(); g.moveTo(24, 256); g.lineTo(196, 158); g.lineTo(512, 100); g.stroke();
       // Placa bajo el asiento
       g.fillStyle = white; g.fillRect(512, 0, 320, 256);
-      poly(body, 512, 256, 512, 196, 832, 120, 832, 256); poly(dark, 512, 196, 832, 120, 832, 134, 512, 212);
+      poly(body, 512, 256, 512, 222, 832, 150, 832, 256); poly(dark, 512, 212, 832, 140, 832, 152, 512, 224);
       g.restore();
       const at = (x) => k > 0 ? x : 832 - x;
-      text('MX', at(105), 44, 58, white); text('7', at(640), 92, 150, dark); text('450', at(765), 176, 44, white); text('RACING', at(395), 100, 26, white);
+      text('MX', at(105), 44, 58, white); text('7', at(630), 128, 128, dark); text('450', at(765), 206, 34, white); text('RACING', at(395), 100, 26, white);
       g.restore();
     }
     g.fillStyle = white; g.fillRect(832, 0, 192, 256); poly(body, 832, 226, 1024, 226, 1024, 256, 832, 256); text('7', 926, 118, 190, dark);
@@ -66,7 +66,7 @@ function makeLid() {
 
 // Moto y piloto. env = reflejos del paisaje para la pintura y el metal.
 export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, light = 1) {
-  const c = { body: 0xf4600f, accent: 0x0fb3a4, helmet: 0xf4600f, suit2: 0xdedbd2, jersey: 0xf4600f, ...col };
+  const c = { body: 0xf05408, accent: 0x0fb3a4, helmet: 0xf05408, suit2: 0xdedbd2, jersey: 0xf05408, ...col };
   const decals = ghost ? null : makeDecals(); decals?.draw(c);
   const lid = ghost ? null : makeLid(); lid?.draw(c.helmet, c.accent);
   const glass = ghost && new THREE.MeshBasicMaterial({ color: 0xbdf6ff, transparent: true, opacity: .2 });
@@ -75,7 +75,7 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
   const M = {
     metal: std({ metalness: .9, roughness: .36, envMapIntensity: 1.25 }), cast: std({ metalness: .5, roughness: .5, envMapIntensity: 1 }), matte: std({ roughness: .72, envMapIntensity: .6 }),
     print: std({ map: decals?.tex, roughness: .9, envMapIntensity: .3 }, true),
-    body: std({ color: c.body, roughness: .34 }), decal: std({ map: decals?.tex, roughness: .3 }), helmet: std({ map: lid?.tex, roughness: .16, envMapIntensity: 1.2 }),
+    body: std({ color: c.body, roughness: .26, envMapIntensity: .85 }), decal: std({ map: decals?.tex, roughness: .24, envMapIntensity: .85 }), helmet: std({ map: lid?.tex, roughness: .16, envMapIntensity: 1.2 }),
     suit: std({ color: c.suit2, roughness: .9, envMapIntensity: .3 }, true), jersey: std({ color: c.jersey, roughness: .9, envMapIntensity: .3 }, true), lens: std({ color: 0x1b3f55, metalness: .95, roughness: .1, envMapIntensity: 1.8 }),
   };
   const ALU = 0x9aa0a9, STEEL = 0x7d838d, CAST = 0x4b4e54, BLACK = 0x17191d, RUBBER = 0x1b1b1c, GOLD = 0xc9963a, WHITE = 0xe9e6dc;
@@ -126,14 +126,14 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
     f.add(tube([V(s * .255, .228, .015), V(s * .3, .222, .055), V(s * .39, .225, .045)], .006, 8, 5), 'metal', ALU); f.add(block(.04, .035, .04).translate(s * .25, .23, .012), 'metal', CAST);
   }
   // Portanúmeros y guardabarros delantero
-  f.add(patch([[V(-.085, .2, .075), V(0, .215, .105), V(.085, .2, .075)], [V(-.115, .08, .085), V(0, .08, .125), V(.115, .08, .085)], [V(-.07, -.07, .08), V(0, -.09, .11), V(.07, -.07, .08)]], V(0, 0, 1), { rect: [834 / 1024, .99, 1022 / 1024, .51], nu: 10, nv: 8 }), 'decal');
+  f.add(patch([[-.07, .222, .058, .022], [-.108, .185, .066, .05], [-.12, .09, .07, .07], [-.1, -.01, .07, .062], [-.062, -.095, .07, .036]].map(([x, y, z, k]) => [-1, -.82, -.45, 0, .45, .82, 1].map(u => V(-x * u, y + (1 - u * u) * .008, z + k * (1 - Math.abs(u) ** 2.6)))), V(0, 0, 1), { rect: [834 / 1024, .99, 1022 / 1024, .51], nu: 20, nv: 16 }), 'decal');
   const mud = (rows, m) => { const g = patch(rows, UP, { nu: 22, nv: 10, t: .006 }); return m ? g.applyMatrix4(m) : g; };
   // Guardabarros delantero: perfil a lo largo (z, alto, medio ancho, caída del borde, nervio) y sección con nervio central y faldones
   const smooth = (a, t) => { const i = Math.min(a.length - 2, t | 0), u = t - i, p = a[i], q = a[i + 1], m = i ? (q - a[i - 1]) / 2 : q - p, n = i < a.length - 2 ? (a[i + 2] - p) / 2 : q - p; return p + u * (m + u * (3 * (q - p) - 2 * m - n + u * (2 * (p - q) + m + n))); };
-  const FP = [[.35, .45, .58, .74, .9, 1.03, 1.12, 1.165], [.775, .85, .892, .914, .913, .897, .876, .86], [.06, .078, .096, .11, .11, .096, .068, .03], [.028, .044, .052, .056, .052, .042, .026, .01], [.004, .008, .012, .014, .013, .01, .005, 0]];
-  const fender = (t, x, up = 0) => { const [z, y, w, d, r] = FP.map(a => smooth(a, t * 7)), k = Math.abs(x); return V(x * w, y + up - d * Math.max(0, (k - .5) / .5) ** 1.8 + r * (1 - Math.min(1, Math.max(0, (k - .14) / .16))), z); };
-  const strip = (t0, t1, xs, up, n = 24) => xs.map(x => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return fender(t0 + (t1 - t0) * u, typeof x === 'function' ? x(u) : x, up); }));
-  f.add(patch(strip(0, 1, [-1, -.9, -.78, -.62, -.45, -.3, -.22, -.14, 0, .14, .22, .3, .45, .62, .78, .9, 1], 0, 30), UP, { nu: 30, nv: 24, t: .007 }).applyMatrix4(UNTILT), 'body');
+  const FP = [[.35, .45, .58, .74, .9, 1.03, 1.12, 1.165], [.755, .846, .898, .925, .924, .899, .864, .838], [.06, .078, .096, .11, .11, .096, .068, .03], [.028, .044, .052, .056, .052, .042, .026, .01], [.004, .008, .012, .014, .013, .01, .005, 0]];
+  const fender = (t, x, up = 0, prof = FP) => { const [z, y, w, d, r] = prof.map(a => smooth(a, t * 7)), k = Math.abs(x); return V(x * w, y + up - d * (.34 * k * k + .66 * Math.max(0, (k - .5) / .5) ** 1.8) + r * (1 - Math.min(1, Math.max(0, (k - .14) / .16))), z); };
+  const SECTION = [-1, -.9, -.78, -.62, -.45, -.3, -.22, -.14, 0, .14, .22, .3, .45, .62, .78, .9, 1], strip = (t0, t1, xs, up, n = 24, prof = FP) => xs.map(x => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return fender(t0 + (t1 - t0) * u, typeof x === 'function' ? x(u) : x, up, prof); }));
+  f.add(patch(strip(0, 1, SECTION, 0, 30), UP, { nu: 30, nv: 24, t: .007 }).applyMatrix4(UNTILT), 'body');
   for (const s of SIDES) { // franja en punta y tornillos
     const inn = u => s * (.36 + .1 * u), wide = u => .4 * Math.sin(Math.PI * Math.min(1, .12 + u * .88)) ** .7;
     f.add(patch(strip(.32, .86, [inn, u => inn(u) + s * wide(u) * .5, u => inn(u) + s * wide(u)], .0035), UP, { nu: 20, nv: 8, t: .002, rect: [850 / 1024, .97, 852 / 1024, .969] }).applyMatrix4(UNTILT), 'decal');
@@ -208,15 +208,39 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
   b.add(patch([[V(-.209, .851, -.56), V(-.2095, .868, -.66)], [V(-.2115, .829, -.565), V(-.2125, .846, -.665)], [V(-.21, .807, -.57), V(-.211, .824, -.67)]], V(-1, 0, 0), { nu: 6, nv: 4, t: .002 }), 'matte', BLACK);
 
   // ---- Plásticos y asiento
-  b.add(loft([[0, .98, .345, .05, .05], [0, .985, .28, .085, .068], [0, .98, .12, .1, .075], [0, .95, -.06, .08, .06]], { n: 3, seg: 18, steps: 12 }), 'body'); b.add(bar(V(0, 1.04, .255), V(0, 1.072, .26), .03, .028, 14), 'metal', BLACK);
-  b.add(loft([[0, 1.05, .2, .03, .014], [0, 1.025, .12, .065, .035], [0, .98, -.06, .085, .05], [0, .955, -.3, .1, .05], [0, .96, -.55, .1, .043], [0, .98, -.74, .07, .026], [0, .985, -.78, .04, .012]], { n: 3, seg: 18, steps: 24 }), 'matte', 0x202227);
+  b.add(loft([[0, .985, .375, .045, .04], [0, 1.005, .32, .085, .062], [0, 1.012, .24, .102, .07], [0, 1.0, .11, .1, .066], [0, .96, -.06, .085, .055]], { n: 2.5, seg: 26, steps: 20 }), 'body'); // depósito
+  b.add(bar(V(0, 1.075, .275), V(0, 1.1, .28), .031, .028, 18), 'metal', BLACK); b.add(ring(.031, .004, 1, 18, 6).rotateZ(Math.PI / 2).translate(0, 1.082, .276), 'metal', c.accent);
+  b.add(tube([V(0, 1.1, .28), V(0, 1.14, .3), V(0, 1.13, .36), V(0, 1.08, .4)], .005, 12, 6), 'matte', BLACK); // respiradero
+  b.add(loft([[0, 1.083, .2, .03, .01], [0, 1.066, .15, .058, .026], [0, 1.03, .05, .076, .042], [0, .985, -.1, .09, .052], [0, .96, -.28, .104, .055], [0, .962, -.48, .106, .05], [0, .985, -.66, .088, .036], [0, 1.0, -.77, .055, .016]], { n: 2.5, seg: 26, steps: 34 }), 'matte', 0x202227);
+  for (let i = 0; i < 9; i++) { const z = -.1 - i * .055, t = Math.min(1, (z + .1) / -.18), y = .985 - .025 * t + (z < -.48 ? (-.48 - z) * .13 : 0); b.add(tube([-1, -.8, -.4, 0, .4, .8, 1].map(x => V(x * (.09 + .013 * t), y + (.053 + .001 * t) * Math.sqrt(1 - x * x * .92) + .0005, z - .012 * x * x)), .0028, 14, 5), 'matte', 0x2f3238); } // nervios antideslizantes
   for (const s of SIDES) {
     const cell = s > 0 ? x => x / 1024 : x => (832 - x) / 1024, top = s > 0 ? .995 : .495, low = s > 0 ? .505 : .005, X = r => r.map(([x, y, z]) => V(s * x, y, z)), out = V(s, 0, 0);
-    b.add(patch([X([[.165, 1.0, .475], [.17, 1.035, .25], [.125, 1.025, .02], [.1, .98, -.22]]), X([[.215, .9, .51], [.205, .9, .3], [.155, .92, .07], [.112, .94, -.2]]), X([[.2, .745, .43], [.195, .68, .3], [.165, .76, .12], [.115, .875, -.17]])], out, { nu: 20, nv: 10, t: .006, rect: [cell(3), top, cell(509), low] }), 'decal');
-    b.add(patch([X([[.105, .945, -.2], [.115, .945, -.5], [.085, .965, -.84]]), X([[.13, .83, -.23], [.135, .83, -.5], [.1, .895, -.79]]), X([[.115, .69, -.29], [.12, .7, -.46], [.09, .82, -.7]])], out, { nu: 16, nv: 8, t: .006, rect: [cell(515), top, cell(829), low] }), 'decal');
+    // Aleta: nace sobre el depósito, se abre en un hombro, se hunde en un valle y vuelve a salir en el ala de abajo
+    const fin = [
+      [[.105, 1.045, .405], [.112, 1.072, .3], [.104, 1.066, .16], [.092, 1.034, .02], [.088, .996, -.12], [.088, .97, -.26]],
+      [[.175, 1.012, .47], [.178, 1.03, .33], [.158, 1.024, .17], [.128, 1.002, .02], [.108, .974, -.12], [.101, .954, -.26]],
+      [[.226, .952, .52], [.222, .956, .37], [.19, .956, .2], [.148, .95, .04], [.119, .942, -.11], [.107, .932, -.26]],
+      [[.206, .888, .5], [.198, .88, .37], [.168, .89, .22], [.134, .902, .06], [.113, .912, -.1], [.105, .912, -.25]],
+      [[.23, .815, .462], [.226, .79, .36], [.2, .805, .24], [.16, .845, .1], [.124, .879, -.07], [.108, .895, -.24]],
+      [[.182, .75, .42], [.18, .702, .335], [.16, .728, .235], [.135, .795, .11], [.11, .853, -.05], [.1, .879, -.23]]];
+    b.add(patch(fin.map(X), out, { nu: 34, nv: 30, t: .007, rect: [cell(3), top, cell(509), low] }), 'decal');
+    // Ribete negro del canto delantero y toma de aire hacia el radiador
+    b.add(tube(X(fin.map(q => q[0])), .0055, 24, 7), 'matte', BLACK);
+    b.add(patch([X([[.2, .95, .49], [.165, .945, .4], [.145, .94, .36]]), X([[.186, .87, .47], [.162, .86, .39], [.145, .85, .36]]), X([[.192, .79, .43], [.165, .775, .37], [.148, .77, .345]])], V(0, 0, 1), { nu: 8, nv: 10, t: .004 }), 'matte', BLACK);
+    for (const [x, y, z] of [[.196, .925, .28], [.114, .922, -.17]]) b.add(bar(V(s * (x - .012), y, z), V(s * (x + .003), y, z), .009, .008, 12), 'metal', STEEL);
+    // Lateral bajo el asiento, abombado; el derecho deja sitio al silenciador
+    const fit = q => q.map(([x, y, z]) => [s < 0 && z < -.3 ? Math.min(x, .113) : x, y, z]);
+    b.add(patch([
+      [[.1, .955, -.2], [.107, .958, -.36], [.106, .962, -.54], [.094, .97, -.72], [.074, .98, -.88]],
+      [[.127, .924, -.2], [.142, .926, -.36], [.141, .934, -.54], [.124, .948, -.71], [.096, .964, -.87]],
+      [[.133, .862, -.215], [.153, .857, -.37], [.15, .872, -.54], [.129, .902, -.7], [.1, .936, -.84]],
+      [[.122, .792, -.24], [.137, .777, -.38], [.135, .802, -.53], [.117, .852, -.68], [.092, .906, -.81]],
+      [[.094, .737, -.28], [.102, .703, -.39], [.1, .742, -.52], [.09, .812, -.66], [.076, .886, -.78]]].map(q => X(fit(q))), out, { nu: 26, nv: 20, t: .007, rect: [cell(515), top, cell(829), low] }), 'decal');
   }
-  const rz = [-.5, -.68, -.86, -1, -1.1], ry = [.93, .955, .975, .985, .982], rw = [.1, .112, .108, .095, .066], rd = [.06, .065, .055, .04, .018];
-  b.add(mud([-1, -.75, 0, .75, 1].map(x => rz.map((z, i) => V(x * rw[i], ry[i] - (Math.abs(x) === 1 ? rd[i] : x ? .005 : -.004), z)))), 'body');
+  // Guardabarros trasero, con la misma sección curva que el delantero
+  const RP = [[-.46, -.56, -.67, -.79, -.9, -1.0, -1.08, -1.125], [.94, .96, .983, 1.006, 1.026, 1.04, 1.046, 1.045], [.108, .12, .126, .122, .11, .09, .062, .028], [.062, .074, .074, .064, .05, .036, .022, .008], [.004, .008, .012, .014, .013, .01, .005, 0]];
+  b.add(patch(strip(0, 1, SECTION, 0, 30, RP), UP, { nu: 30, nv: 26, t: .007 }), 'body');
+  b.add(loft([[0, .955, -.94, .035, .012], [0, .965, -1.0, .035, .014], [0, .972, -1.05, .024, .008]], { n: 4, seg: 14 }), 'matte', BLACK);
   b.done();
 
   // ---- Piloto

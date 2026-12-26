@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=16';
-import { Bike, DT, G, wrap } from './physics.js?v=16';
-import { makeWorld, makeDust } from './world.js?v=16';
-import { makeRig } from './bikemodel.js?v=16';
-import { makeAudio } from './audio.js?v=16';
-import { pilot } from './pilot.js?v=16';
-import { makeHints } from './hints.js?v=16';
-import { makeRivals, sample, RATE } from './rivals.js?v=16';
-import { makeStyle } from './score.js?v=16';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=16';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=17';
+import { Bike, DT, G, wrap } from './physics.js?v=17';
+import { makeWorld, makeDust } from './world.js?v=17';
+import { makeRig } from './bikemodel.js?v=17';
+import { makeAudio } from './audio.js?v=17';
+import { pilot } from './pilot.js?v=17';
+import { makeHints } from './hints.js?v=17';
+import { makeRivals, sample, RATE } from './rivals.js?v=17';
+import { makeStyle } from './score.js?v=17';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=17';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -284,7 +284,7 @@ function draw(dt) {
   camRoll += ((b.grounded && !b.down && state === 'run' && !calm ? -b.lean * .16 : 0) - camRoll) * ease(6); cam.rotateZ(camRoll);
   streaks(dt, state === 'run' && !b.down && !calm ? sp : 0);
   if (!calm) { cam.position.y += (Math.random() - .5) * shake * .5; cam.rotateZ((Math.random() - .5) * shake * .05); }
-  world.update(P, clock, b.yaw);
+  world.update(P, clock, b.yaw, state === 'menu');
 
   // Marcador
   $('time').textContent = fmt(time); $('spd').firstChild.textContent = Math.round(sp * 3.6);
