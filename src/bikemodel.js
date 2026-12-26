@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { weather, weathered, bikeGrime, riderGrime } from './realism.js?v=15';
-import { loft, patch, tube, bar, block, ball, ring, kit } from './shapes.js?v=15';
+import { weather, weathered, bikeGrime, riderGrime } from './realism.js?v=16';
+import { loft, patch, plate, disc, sheet, tube, bar, block, ball, ring, kit } from './shapes.js?v=16';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V();
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const SIDES = [-1, 1];
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Medidas de una moto de cross real, en metros. Mira a +Z (su izquierda es +X); el origen está en el suelo, entre las ruedas.
 const REAR = V(0, .37, -.72), FRONT = V(0, .38, .77), HEAD = V(0, 1.06, .42), RAKE = -.44;
@@ -43,21 +44,42 @@ function makeDecals() {
   return { tex, draw };
 }
 
+// Dibujo del casco. En horizontal, el ángulo alrededor de la cabeza (centro = frente); en vertical, la altura. La franja de abajo es la visera
+function makeLid() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 640;
+  const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const draw = (color, accent) => {
+    const base = css(color), dark = '#121418', white = '#dedbd2', acc = css(accent), poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.fill(); };
+    g.fillStyle = base; g.fillRect(0, 0, 1024, 640);
+    for (const k of SIDES) {
+      g.save(); g.translate(512, 0); g.scale(k, 1);
+      poly(dark, 150, 118, 330, 60, 512, 40, 512, 118, 360, 132, 240, 172); poly(white, 240, 182, 360, 142, 512, 128, 512, 142, 365, 158, 262, 192);
+      poly(dark, 0, 452, 70, 440, 150, 392, 250, 372, 380, 300, 512, 270, 512, 512, 0, 512); poly(white, 150, 380, 250, 360, 380, 288, 512, 258, 512, 268, 382, 299, 250, 371, 150, 391); poly(acc, 200, 420, 300, 388, 420, 330, 512, 312, 512, 330, 424, 348, 306, 408, 210, 440);
+      poly(dark, 0, 20, 26, 60, 12, 176, 0, 176); poly(white, 30, 64, 40, 66, 24, 176, 16, 176);
+      poly(dark, 0, 512, 110, 512, 60, 640, 0, 640); poly(white, 118, 512, 134, 512, 84, 640, 68, 640); poly(dark, 440, 512, 512, 512, 512, 640, 470, 640);
+      g.restore();
+    }
+    tex.needsUpdate = true;
+  };
+  return { tex, draw };
+}
+
 // Moto y piloto. env = reflejos del paisaje para la pintura y el metal.
 export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, light = 1) {
   const c = { body: 0xf4600f, accent: 0x0fb3a4, helmet: 0xf4600f, suit2: 0xdedbd2, jersey: 0xf4600f, ...col };
   const decals = ghost ? null : makeDecals(); decals?.draw(c);
+  const lid = ghost ? null : makeLid(); lid?.draw(c.helmet, c.accent);
   const glass = ghost && new THREE.MeshBasicMaterial({ color: 0xbdf6ff, transparent: true, opacity: .2 });
   const uniforms = { uMud: { value: .5 }, uLight: { value: light }, uDirt: { value: new THREE.Color(dirt).multiplyScalar(.7) } };
   const std = (o, cloth) => ghost ? glass : weathered(new THREE.MeshStandardMaterial({ envMap: env, vertexColors: true, ...o }), uniforms, cloth);
   const M = {
-    metal: std({ metalness: .9, roughness: .36, envMapIntensity: 1.25 }), matte: std({ roughness: .72, envMapIntensity: .6 }),
+    metal: std({ metalness: .9, roughness: .36, envMapIntensity: 1.25 }), cast: std({ metalness: .5, roughness: .5, envMapIntensity: 1 }), matte: std({ roughness: .72, envMapIntensity: .6 }),
     print: std({ map: decals?.tex, roughness: .9, envMapIntensity: .3 }, true),
-    body: std({ color: c.body, roughness: .34 }), decal: std({ map: decals?.tex, roughness: .3 }), helmet: std({ color: c.helmet, roughness: .16, envMapIntensity: 1.2 }),
+    body: std({ color: c.body, roughness: .34 }), decal: std({ map: decals?.tex, roughness: .3 }), helmet: std({ map: lid?.tex, roughness: .16, envMapIntensity: 1.2 }),
     suit: std({ color: c.suit2, roughness: .9, envMapIntensity: .3 }, true), jersey: std({ color: c.jersey, roughness: .9, envMapIntensity: .3 }, true), lens: std({ color: 0x1b3f55, metalness: .95, roughness: .1, envMapIntensity: 1.8 }),
   };
-  const ALU = 0x9aa0a9, STEEL = 0x7d838d, CAST = 0x5b5f67, BLACK = 0x17191d, RUBBER = 0x1b1b1c, GOLD = 0xc9963a, WHITE = 0xe9e6dc;
-  const kitFor = parent => kit(parent, M, !ghost);
+  const ALU = 0x9aa0a9, STEEL = 0x7d838d, CAST = 0x4b4e54, BLACK = 0x17191d, RUBBER = 0x1b1b1c, GOLD = 0xc9963a, WHITE = 0xe9e6dc;
+  const kitFor = parent => { const k = kit(parent, M, !ghost), add = k.add; if (ghost) k.add = (g, ...a) => { g.computeBoundingSphere(); if (g.boundingSphere.radius > .05) add(g, ...a); }; return k; }; // el fantasma no necesita tornillos
   const bike = new THREE.Group(), rider = new THREE.Group();
 
   // ---- Ruedas: neumático de tacos, llanta, radios cruzados, buje y disco
@@ -122,7 +144,9 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
   // ---- Chasis, basculante y motor
   const b = kitFor(bike);
   for (const s of SIDES) {
-    b.add(loft([[s * .035, 1, .385, .016, .04], [s * .095, .92, .23, .016, .036], [s * .118, .76, -.03, .016, .036], [s * .112, .62, -.13, .018, .042], [s * .1, .4, -.15, .018, .04]], { n: 4, seg: 10, steps: 16 }), 'metal', ALU);
+    b.add(loft([[s * .035, 1, .385, .016, .04], [s * .098, .9, .2, .016, .034], [s * .112, .76, .02, .016, .034], [s * .108, .645, -.1, .015, .036]], { n: 4, seg: 10, steps: 16 }), 'cast', ALU);
+    b.add(plate([[-.065, .69], [-.13, .69], [-.185, .56], [-.195, .44], [-.165, .33], [-.115, .3], [-.105, .4], [-.1, .52]], Math.min(s * .092, s * .12), Math.max(s * .092, s * .12), .007), 'cast', ALU); // placa del eje del basculante
+    b.add(disc(-.145, .455, .026, Math.min(s * .115, s * .13), Math.max(s * .115, s * .13), .004), 'metal', STEEL); b.add(disc(-.145, .455, .012, Math.min(s * .12, s * .136), Math.max(s * .12, s * .136), .003), 'metal', BLACK);
     b.add(tube([V(0, .72, .345), V(s * .05, .42, .305), V(s * .075, .285, .22), V(s * .08, .25, .02), V(s * .09, .33, -.14)], .015, 24, 7), 'metal', ALU);
     b.add(tube([V(s * .07, .87, -.08), V(s * .075, .905, -.4), V(s * .06, .94, -.68)], .012, 8, 6), 'metal', ALU); b.add(tube([V(s * .1, .62, -.14), V(s * .085, .8, -.4), V(s * .07, .925, -.62)], .011, 8, 6), 'metal', ALU);
     b.add(loft([[s * .085, .465, -.1, .02, .045], [s * .11, .45, -.25, .018, .046], [s * .118, .405, -.52, .015, .034], [s * .116, .37, -.79, .014, .028]], { n: 4, seg: 10, steps: 14 }), 'metal', ALU);
@@ -132,22 +156,56 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
     for (let i = 0; i < 6; i++) b.add(block(.05, .008, .012).rotateX(.5).translate(s * .145, .7 + i * .04, .378 - i * .004), 'metal', STEEL);
   }
   b.add(bar(V(0, 1.06, .42), V(0, .9, .495), .034, .034, 12), 'metal', ALU); b.add(bar(V(0, .96, .4), V(0, .7, .347), .021), 'metal', ALU);
-  b.add(loft([[0, .41, .235, .07, .08], [0, .41, .16, .088, .13], [0, .415, .02, .092, .135], [0, .43, -.1, .085, .105], [0, .44, -.15, .06, .07]], { n: 3.4, seg: 18, steps: 12 }), 'metal', CAST);
-  b.add(bar(V(.085, .39, .13), V(.112, .39, .13), .088, .078, 22), 'metal', STEEL); b.add(bar(V(-.085, .41, .02), V(-.118, .41, .02), .095, .085, 22), 'metal', STEEL); b.add(bar(V(-.112, .41, .02), V(-.124, .41, .02), .05, .046, 18), 'metal', GOLD);
-  b.add(bar(V(-.085, .36, .16), V(-.108, .36, .16), .05, .044, 16), 'metal', CAST);
-  for (let i = 0; i < 7; i++) b.add(block(.158 - (i % 2) * .018, .016, .168 - (i % 2) * .018).translate(0, .545 + i * .022, .105 + i * .004), 'metal', i % 2 ? CAST : STEEL);
-  b.add(loft([[0, .69, .13, .082, .088], [0, .77, .14, .08, .086], [0, .8, .143, .07, .076], [0, .84, .147, .066, .07], [0, .855, .148, .05, .055]], { n: 4, seg: 16, steps: 8 }), 'metal', 0x3a3d43);
-  b.add(loft([[0, .33, .29, .05, .012], [0, .27, .22, .085, .012], [0, .235, .04, .09, .012], [0, .25, -.1, .08, .01]], { n: 5, seg: 12 }), 'matte', BLACK); // cubrecárter
-  b.add(tube([V(.11, .4, -.03), V(.135, .385, .03), V(.14, .4, .1)], .008, 6, 6), 'metal', ALU); b.add(tube([V(-.12, .36, -.1), V(-.145, .35, .02), V(-.145, .37, .09)], .008, 6, 6), 'metal', ALU);
-  b.add(loft([[0, .82, .06, .055, .06], [0, .8, -.08, .07, .09], [0, .8, -.3, .085, .11], [0, .85, -.5, .075, .07]], { n: 4, seg: 14, steps: 10 }), 'matte', BLACK); // caja del filtro
+  // Motor: monocilíndrico de cuatro tiempos con refrigeración líquida. +X es el lado del encendido y -X el del embrague
+  const MAG = 0x8c6f45, bolt = (x, y, z, r = .0065) => b.add(bar(V(x, y, z), V(x + Math.sign(x) * .006, y, z), r, r, 6), 'metal', 0xb8bcc2);
+  const bolts = (x, y, z, R, n, a0 = 0) => { for (let i = 0; i < n; i++) bolt(x, y + Math.sin(a0 + i / n * 6.283) * R, z + Math.cos(a0 + i / n * 6.283) * R); };
+  b.add(plate([[.235, .4], [.225, .49], [.175, .54], [.04, .55], [-.06, .535], [-.14, .505], [-.16, .43], [-.12, .345], [0, .3], [.12, .285], [.205, .325]], -.066, .066, .012), 'cast', CAST);
+  b.add(plate([[.238, .4], [.228, .494], [.177, .545], [.04, .556], [-.062, .54], [-.144, .508], [-.165, .43], [-.122, .34], [0, .294], [.12, .279], [.209, .322]], -.004, .004, .001), 'cast', ALU); // junta de los dos cárteres
+  // Lado izquierdo: tapa del encendido, tapa del piñón y palanca de cambio
+  b.add(disc(.125, .405, .092, .06, .092, .01), 'cast', CAST); b.add(disc(.125, .405, .068, .085, .106, .012), 'cast', ALU); b.add(disc(.125, .405, .024, .1, .111, .004), 'cast', MAG); bolts(.09, .405, .125, .081, 7, .3);
+  b.add(plate([[.02, .53], [-.06, .53], [-.125, .5], [-.135, .44], [-.1, .4], [-.03, .41], [.015, .46]], .06, .094, .009), 'matte', BLACK); bolt(.093, .505, -.02); bolt(.093, .43, -.09); bolt(.093, .49, -.11);
+  b.add(bar(V(.06, .36, -.045), V(.118, .36, -.045), .008), 'metal', STEEL); b.add(tube([V(.114, .36, -.045), V(.124, .362, .02), V(.13, .385, .085)], .0065, 8, 6), 'metal', ALU); b.add(bar(V(.122, .387, .087), V(.158, .387, .087), .009), 'matte', BLACK);
+  // Lado derecho: tapa grande, embrague, filtro de aceite y bomba de agua
+  b.add(plate([[.225, .4], [.2, .47], [.12, .5], [.02, .53], [-.08, .51], [-.13, .44], [-.11, .36], [-.03, .315], [.1, .3], [.19, .325]], -.092, -.058, .01), 'cast', CAST);
+  b.add(disc(-.025, .425, .088, -.112, -.085, .011), 'cast', ALU); b.add(disc(-.025, .425, .058, -.12, -.108, .006), 'cast', MAG); bolts(-.112, .425, -.025, .074, 6, .5); bolts(-.12, .425, -.025, .04, 3);
+  b.add(disc(.09, .36, .034, -.105, -.088, .007), 'cast', ALU); bolts(-.104, .36, .09, .024, 2, .8);
+  b.add(disc(.172, .4, .042, -.118, -.085, .012), 'cast', ALU); b.add(disc(.172, .4, .018, -.128, -.112, .006), 'cast', STEEL); bolts(-.108, .4, .172, .036, 3, 1); bolt(-.092, .485, .06); bolt(-.092, .335, .02);
+  // Cilindro, culata y tapa de válvulas, algo inclinados hacia delante
+  const top = (y0, y1, w, d, m, color, round = 5, zc = 0) => b.add(loft([[0, y0, .1 + (y0 - .54) * .12 + zc, w - .004, d - .004], [0, y0 + .005, .1 + (y0 - .535) * .12 + zc, w, d], [0, y1 - .005, .1 + (y1 - .545) * .12 + zc, w, d], [0, y1, .1 + (y1 - .54) * .12 + zc, w - .004, d - .004]], { n: round, seg: 28 }), m, color);
+  top(.535, .556, .078, .088, 'cast', STEEL); top(.55, .655, .067, .076, 'cast', ALU, 3.4); top(.648, .662, .075, .086, 'metal', STEEL); top(.66, .75, .071, .083, 'cast', 0xb4b8be, 4.5); top(.744, .756, .077, .09, 'metal', STEEL); top(.754, .81, .07, .082, 'cast', MAG, 4); top(.806, .824, .05, .055, 'cast', MAG, 4);
+  for (const y of [.572, .592, .612, .632]) top(y, y + .007, .07, .079, 'cast', ALU, 3.4); // nervios
+  b.add(plate([[.13, .55], [.165, .56], [.17, .7], [.16, .8], [.08, .8], [.07, .66], [.085, .55]], .058, .083, .007), 'cast', 0xa4a8ae); // túnel de la cadena de distribución
+  for (const [y, z] of [[.58, .15], [.78, .15], [.78, .095], [.67, .16]]) bolt(.082, y, z, .0055); for (const z of [.08, .175]) for (const x of [-.076, .076]) bolt(x, .75, z, .006);
+  b.add(bar(V(-.06, .7, .125), V(-.1, .73, .12), .012, .009, 10), 'matte', BLACK); b.add(tube([V(-.1, .73, .12), V(-.12, .79, .11), V(-.08, .85, .08), V(-.04, .88, .04)], .0045, 12, 5), 'matte', BLACK); // bujía y cable
+  b.add(bar(V(0, .715, .06), V(0, .745, -.055), .036, .033, 16), 'matte', BLACK); b.add(ring(.036, .004, 1, 18, 6).rotateY(Math.PI / 2).rotateX(.25).translate(0, .722, .02), 'metal', STEEL); // admisión
+  // Manguitos: de los radiadores a la bomba y a la culata
+  b.add(tube([V(-.145, .69, .325), V(-.142, .6, .3), V(-.128, .5, .265), V(-.115, .425, .205)], .0125, 18, 9), 'matte', BLACK); b.add(tube([V(.145, .69, .325), V(.12, .655, .3), V(.05, .66, .3), V(-.06, .655, .3), V(-.14, .67, .31)], .0105, 18, 8), 'matte', BLACK);
+  b.add(tube([V(.05, .73, .15), V(.095, .75, .22), V(.13, .82, .28)], .012, 12, 8), 'matte', BLACK); b.add(ring(.0135, .0025, 1.6, 12, 5).rotateZ(Math.PI / 2).translate(-.143, .672, .322), 'metal', ALU);
+  b.add(loft([[0, .355, .29, .04, .008], [0, .29, .225, .066, .008], [0, .262, .1, .072, .008], [0, .262, -.06, .072, .008]], { n: 5, seg: 12 }), 'matte', BLACK); // cubrecárter
+  b.add(tube([V(-.12, .36, -.1), V(-.145, .35, .02), V(-.145, .37, .09)], .008, 6, 6), 'metal', ALU);
+  b.add(loft([[0, .83, -.02, .055, .05], [0, .81, -.09, .07, .085], [0, .8, -.3, .085, .11], [0, .85, -.5, .075, .07]], { n: 4, seg: 14, steps: 10 }), 'matte', BLACK); // caja del filtro
   b.add(bar(V(0, .52, -.24), V(0, .84, -.13), .014), 'metal', ALU); for (let i = 0; i < 8; i++) b.add(ring(.038, .007, 1, 14, 5).rotateZ(Math.PI / 2).rotateX(.33).translate(0, .57 + i * .028, -.223 + i * .0096), 'matte', c.accent);
   for (const y of [1, -1]) b.add(bar(V(.074, .37 + y * .096, -.72), V(.074, .455 + y * .035, -.12), .007, .007, 5), 'metal', GOLD); // cadena
   b.add(block(.02, .05, .16).translate(.092, .3, -.6), 'matte', BLACK);
   b.add(block(.03, .06, .09).translate(-.088, .45, -.66), 'metal', CAST);
-  // Escape: colector curvo y silenciador, a la derecha
-  b.add(tube([V(-.02, .72, .22), V(-.05, .7, .285), V(-.12, .63, .3), V(-.155, .6, .2), V(-.15, .62, .04), V(-.14, .66, -.14), V(-.155, .73, -.34)], .021, 40, 10), 'metal', 0xb09a86);
-  b.add(loft([[-.155, .725, -.32, .024, .024], [-.165, .75, -.39, .043, .052], [-.165, .845, -.8, .045, .055], [-.163, .86, -.87, .03, .036]], { n: 2.8, seg: 18, steps: 14 }), 'metal', ALU);
-  b.add(loft([[-.163, .856, -.85, .036, .044], [-.162, .866, -.9, .026, .03]], { seg: 16 }), 'metal', BLACK); b.add(loft([[-.165, .754, -.41, .046, .055], [-.165, .762, -.44, .046, .056]], { n: 2.8, seg: 18 }), 'metal', BLACK);
+  // Escape: colector de titanio con el color del calor, cámara de resonancia, protector y silenciador, a la derecha
+  const TI = [.27, .245, .21], heat = [[.2, .15, .3], [.1, .13, .34], [.42, .24, .1], [.44, .33, .2], TI], glow = (x, y, z, u) => { const t = Math.min(.999, u * 1.5) * 4, i = t | 0; return heat[i].map((v, k) => v + (heat[i + 1][k] - v) * (t - i)); };
+  b.add(plate([[.196, .748], [.21, .75], [.218, .71], [.208, .672], [.194, .674]], -.036, .036, .004, 24), 'metal', STEEL); for (const x of [-.028, .028]) b.add(bar(V(x, .71, .205), V(x, .708, .228), .006, .006, 6), 'metal', 0xb8bcc2);
+  b.add(tube([V(0, .71, .2), V(-.012, .7, .248), V(-.055, .678, .284), V(-.105, .655, .262), V(-.13, .642, .19), V(-.137, .636, .13)], .0195, 36, 14), 'metal', glow);
+  b.add(loft([[-.137, .636, .14, .0195, .0195], [-.14, .635, .1, .029, .033], [-.144, .638, .02, .031, .036], [-.149, .65, -.045, .024, .025], [-.15, .66, -.08, .0205, .0205]], { seg: 18, steps: 20 }), 'metal', () => TI);
+  b.add(tube([V(-.15, .655, -.065), V(-.153, .685, -.16), V(-.156, .728, -.28), V(-.158, .765, -.385)], .0205, 18, 14), 'metal', () => TI);
+  const collar = (x, y, z, R, tilt, m = 'metal', c = STEEL) => b.add(ring(R, .0035, 1.7, 20, 6).rotateY(Math.PI / 2).rotateX(tilt).translate(x, y, z), m, c); // soldaduras y abrazaderas
+  collar(-.137, .636, .135, .0205, 0); collar(-.15, .657, -.072, .0215, .28); collar(-.157, .752, -.348, .0225, .33);
+  b.add(patch([[V(-.168, .69, -.07), V(-.17, .715, -.16), V(-.172, .76, -.28)], [V(-.184, .665, -.065), V(-.187, .69, -.16), V(-.19, .737, -.285)], [V(-.168, .632, -.07), V(-.171, .655, -.17), V(-.174, .705, -.29)]], V(-1, 0, 0), { nu: 12, nv: 8, t: .004 }), 'matte', BLACK); bolt(-.186, .685, -.12, .005); bolt(-.188, .722, -.24, .005);
+  const can = { n: 3, seg: 26 }; // silenciador: cono, cuerpo, tapa de carbono y salida
+  b.add(loft([[-.158, .765, -.385, .021, .021], [-.161, .779, -.425, .036, .042], [-.163, .79, -.455, .0425, .051]], { ...can, steps: 8 }), 'metal', () => TI);
+  b.add(loft([[-.163, .789, -.452, .0425, .051], [-.166, .87, -.745, .0445, .054]], { ...can, steps: 6 }), 'metal', 0x9c978d);
+  b.add(loft([[-.163, .789, -.45, .0445, .053], [-.163, .7935, -.467, .0445, .053]], can), 'metal', STEEL); b.add(loft([[-.166, .8655, -.73, .0465, .056], [-.166, .87, -.747, .0465, .056]], can), 'metal', STEEL);
+  b.add(loft([[-.166, .87, -.745, .0445, .054], [-.166, .879, -.78, .041, .049], [-.165, .888, -.815, .028, .032]], { ...can, steps: 8 }), 'matte', 0x24262a);
+  b.add(bar(V(-.165, .884, -.8), V(-.165, .894, -.836), .021, .021, 18), 'metal', () => TI); b.add(bar(V(-.165, .8935, -.834), V(-.165, .895, -.8375), .0165, .0165, 18), 'matte', 0x050505);
+  for (let i = 0; i < 5; i++) for (const [y, z] of [[.791, -.459], [.868, -.739]]) bolt(-.207 - (z < -.6 ? .002 : 0), y + (i - 2) * .016, z, .003);
+  b.add(plate([[-.6, .87], [-.64, .885], [-.63, .93], [-.6, .925]], -.15, -.085, .004, 20), 'cast', ALU); // soporte al subchasis
+  b.add(patch([[V(-.209, .851, -.56), V(-.2095, .868, -.66)], [V(-.2115, .829, -.565), V(-.2125, .846, -.665)], [V(-.21, .807, -.57), V(-.211, .824, -.67)]], V(-1, 0, 0), { nu: 6, nv: 4, t: .002 }), 'matte', BLACK);
 
   // ---- Plásticos y asiento
   b.add(loft([[0, .98, .345, .05, .05], [0, .985, .28, .085, .068], [0, .98, .12, .1, .075], [0, .95, -.06, .08, .06]], { n: 3, seg: 18, steps: 12 }), 'body'); b.add(bar(V(0, 1.04, .255), V(0, 1.072, .26), .03, .028, 14), 'metal', BLACK);
@@ -173,16 +231,35 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
   const hip = part(k => { k.add(ball(.15, .118, .118), 'suit'); k.add(loft([[0, .075, .02, .138, .1], [0, .105, .035, .136, .1]], { n: 2.4, seg: 18 }), 'matte', BLACK); });
   const head = part(k => {
     k.add(bar(V(0, -.21, -.03), V(0, -.06, 0), .055, .055, 12), 'matte', BLACK);
-    k.add(ball(.128, .142, .155, 24, 18), 'helmet');
-    k.add(loft([[-.118, -.055, .0, .02, .045], [-.108, -.075, .085, .022, .042], [-.066, -.09, .165, .024, .036], [0, -.092, .195, .026, .034], [.066, -.09, .165, .024, .036], [.108, -.075, .085, .022, .042], [.118, -.055, .0, .02, .045]], { n: 3, seg: 12, steps: 24 }), 'helmet');
-    const on = (th, ph, r = 1.012) => V(Math.sin(th) * Math.cos(ph) * .128 * r, Math.cos(th) * .142 * r, Math.sin(th) * Math.sin(ph) * .155 * r); // punto sobre el casco
-    for (const s of SIDES) for (const [up, m, col, hi] of [[.62, .5, BLACK, 1.012], [1.02, .16, WHITE, 1.016]]) k.add(patch([0, .5, 1].map(q => [0, .25, .5, .75, 1].map(u => { const p = on(up + .25 * u + q * m * (1 - u * .75), Math.PI / 2 - 1.05 - u * 1.75, hi); p.x *= s; return p; }))
-      , V(s, .3, 0), { nu: 16, nv: 6, t: .002 }), 'helmet', () => col === BLACK ? .05 : .3);
-    k.add(block(.06, .026, .012).translate(0, -.092, .222), 'matte', BLACK);
-    const band = (r, w, y0, y1) => new THREE.SphereGeometry(1, 20, 6, Math.PI / 2 - w, w * 2, y0, y1 - y0).scale(.128 * r, .142 * r, .155 * r);
-    k.add(band(1.02, 1.1, 1.18, 1.98), 'matte', BLACK); k.add(band(1.05, .98, 1.28, 1.82), 'lens');
-    k.add(new THREE.SphereGeometry(1, 28, 2, 0, Math.PI * 2, 1.45, .22).scale(.13, .1445, .1575), 'matte', WHITE);
-    k.add(patch([[V(-.105, .072, .06), V(-.1, .098, .17), V(-.075, .095, .275)], [V(-.05, .118, .055), V(-.045, .135, .17), V(-.04, .12, .295)], [V(.05, .118, .055), V(.045, .135, .17), V(.04, .12, .295)], [V(.105, .072, .06), V(.1, .098, .17), V(.075, .095, .275)]], UP, { nu: 8, nv: 10, t: .007 }), 'helmet');
+    // Carcasa de una pieza: cúpula arriba y, por debajo de los ojos, mentonera que se adelanta. a = ángulo desde el frente, t = altura (-1 a 1)
+    const S = (a, t, up = 0) => {
+      const c = Math.cos(a), front = Math.max(0, c), side = Math.sin(a), e = t * Math.PI / 2, low = Math.min(0, t);
+      const chin = front ** 1.7 * smoothstep(-.12, -.52, t) * .082, crest = .006 * Math.exp(-(((t - .34 + .12 * Math.abs(a) / Math.PI) / .07) ** 2)) * smoothstep(1, 1.5, Math.abs(a));
+      const R = (t > 0 ? Math.cos(e) : 1 - .16 * low * low * (1 - front * .5)) + (crest + up) / .14;
+      return V(side * .126 * R * (1 - chin * 1.1), t > 0 ? .147 * Math.sin(e) + up * Math.sin(e) : t * (.128 - .026 * Math.max(0, -c) ** 2 - .012 * front) , c * (c > 0 ? .147 : .16) * R + chin * (1 - .1 * low * low));
+    };
+    const A = 1.12, hi = a => .3 - .05 * Math.min(1, Math.abs(a) / A) ** 2, lo = a => -.36 + .14 * Math.min(1, Math.abs(a) / A) ** 2, NA = 18, NB = 30, NT = 14, NE = 6, NL = 12;
+    const ang = i => i <= NA ? -A + 2 * A * i / NA : A + (2 * Math.PI - 2 * A) * (i - NA) / NB, wrapA = a => a > Math.PI ? a - 2 * Math.PI : a;
+    const tee = (a, j) => { const w = wrapA(a), h = hi(w), l = lo(w); return j <= NT ? .9999 + (h - .9999) * j / NT : j <= NT + NE ? h + (l - h) * (j - NT) / NE : l + (-1 - l) * (j - NT - NE) / NL; };
+    k.add(sheet((i, j) => { const a = ang(i), t = tee(a, j); return { p: S(a, t), uv: [(a + Math.PI) / (2 * Math.PI), 1 - (1 - t) * .4] }; }, NA + NB, NT + NE + NL, (x, y, z) => [x, y, z], { skip: (i, j) => i < NA && j >= NT && j < NT + NE, t: .012, uvIn: [.5, .21] }), 'helmet');
+    // Gomas del hueco de los ojos y del borde inferior
+    const rim = []; for (let i = 0; i <= 12; i++) { const a = -A + 2 * A * i / 12; rim.push(S(a, hi(a))); } for (let i = 1; i < 4; i++) rim.push(S(A, hi(A) + (lo(A) - hi(A)) * i / 4)); for (let i = 12; i >= 0; i--) { const a = -A + 2 * A * i / 12; rim.push(S(a, lo(a))); } for (let i = 3; i > 0; i--) rim.push(S(-A, hi(A) + (lo(A) - hi(A)) * i / 4));
+    const loop = (pts, r, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), n, r, 7, true);
+    k.add(loop(rim, .0048, 80), 'matte', BLACK); k.add(loop(Array.from({ length: 24 }, (_, i) => S(i / 24 * 2 * Math.PI, -1)), .006, 60), 'matte', BLACK);
+    k.add(ball(.108, .118, .112, 20, 14), 'matte', 0x0c0d0f); // interior
+    // Gafas: marco, cristal de espejo y cinta por fuera del casco
+    const G = (a, y, r = 0) => V(Math.sin(a) * (.108 + r), y * (1 - .1 * Math.abs(a)) + .004, .012 + Math.cos(a) * (.119 + r)), gy = (a, q) => (q - .5) * .082 - (1 - q) * .012 * Math.exp(-((a / .16) ** 2)) * -1.6;
+    k.add(sheet((i, j) => ({ p: G(-1 + 2 * i / 24, gy(-1 + 2 * i / 24, j / 6), .004 * Math.sin(Math.PI * j / 6)) }), 24, 6, (x, y, z) => [x, 0, z]), 'lens');
+    const fr = []; for (let i = 0; i <= 14; i++) fr.push(G(-1.02 + 2.04 * i / 14, gy(-1.02 + 2.04 * i / 14, 1.04), .002)); for (let i = 14; i >= 0; i--) fr.push(G(-1.02 + 2.04 * i / 14, gy(-1.02 + 2.04 * i / 14, -.04), .002)); k.add(loop(fr, .0085, 80), 'matte', WHITE);
+    k.add(sheet((i, j) => ({ p: S(A - .06 + (2 * Math.PI - 2 * A + .12) * i / 36, .17 - .25 * j / 4, .004) }), 36, 4, (x, y, z) => [x, 0, z]), 'matte', BLACK); k.add(sheet((i, j) => ({ p: S(A - .06 + (2 * Math.PI - 2 * A + .12) * i / 36, .1 - .11 * j / 2, .0055) }), 36, 2, (x, y, z) => [x, 0, z]), 'matte', WHITE);
+    // Entradas de aire de la mentonera
+    const vent = (a0, a1, t0, t1) => sheet((i, j) => { const u = i / 10, q = j / 4, w = Math.sin(Math.PI * Math.min(1, Math.max(0, .12 + u * .76))) ** .5; return { p: S(a0 + (a1 - a0) * u, (t0 + t1) / 2 + (t1 - t0) * (q - .5) * w, .0025) }; }, 10, 4, (x, y, z) => [x, 0, z]);
+    k.add(vent(-.27, .27, -.56, -.82), 'matte', BLACK); for (const x of [-.03, -.01, .01, .03]) { const p = S(x * 4, -.69, .004); k.add(block(.004, .03, .006).translate(p.x, p.y, p.z), 'metal', STEEL); }
+    for (const s of SIDES) { k.add(vent(s * .5, s * .86, -.5, -.64), 'matte', BLACK); k.add(vent(s * .52, s * .8, -.7, -.8), 'matte', BLACK); }
+    // Visera: nace en la frente, sube y se dobla por los lados
+    const cols = [-1, -.86, -.6, -.3, 0, .3, .6, .86, 1].map(u => { const q = u * u, d = Math.abs(u) > .9 ? .012 : 0, a = S(u * 1.28, .62 - .27 * q, .006), rib = Math.abs(u) === .3 ? .003 : 0; return [a, V(u * .108, .146 - .034 * q - d + rib, .16 - .03 * q), V(u * .1, .152 - .034 * q - d + rib, .225 - .025 * q), V(u * .082, .138 - .026 * q - d * .6, .288 - .035 * q)]; });
+    k.add(patch(cols[0].map((_, i) => cols.map(c => c[i])), UP, { nu: 24, nv: 14, t: .005, rect: [.25, .195, .75, .005] }), 'helmet');
+    for (const s of SIDES) { const p = S(s * 1.32, .33, .008), q = S(s * 1.32, .33, .015); k.add(bar(p, q, .011, .009, 12), 'metal', STEEL); }
   });
   const L = SIDES.map(s => ({ k: s,
     thigh: part(k => { k.add(loft([[0, -.56, 0, .06, .06], [0, -.45, 0, .092, .098], [0, -.1, .004, .086, .094], [0, .3, 0, .068, .074], [0, .5, 0, .062, .07], [0, .57, 0, .03, .04]], { seg: 24, steps: 28 }), 'suit', (x, y, z) => x * s < -.03 || z < -.05 && y > -.25 || y > .1 && z > .02 ? .055 : 1); k.add(patch([.058, .072, .058].map((z, i) => [.47, .3, .12].map(y => V((i - 1) * .05, y, z + (.47 - y) * .03))), V(0, 0, 1), { nu: 8, nv: 6 }), 'matte', BLACK); k.add(patch([[V(s * .07, .3, .035), V(s * .086, -.05, .045), V(s * .091, -.38, .04)], [V(s * .073, .3, 0), V(s * .092, -.05, 0), V(s * .097, -.38, 0)], [V(s * .07, .3, -.03), V(s * .086, -.05, -.04), V(s * .092, -.38, -.03)]], V(s, 0, 0), { nu: 8, nv: 6 }), 'jersey'); }),
@@ -228,7 +305,7 @@ export function makeRig(col = {}, ghost = false, env = null, dirt = 0x8a5030, li
   // Colores elegidos en el garaje
   const dress = look => {
     if (ghost) return;
-    M.body.color.set(look.body.color); M.helmet.color.set(look.helmet.color); M.suit.color.set(look.suit.color); M.jersey.color.set(look.suit.extra);
+    M.body.color.set(look.body.color); lid.draw(look.helmet.color, c.accent); M.suit.color.set(look.suit.color); M.jersey.color.set(look.suit.extra);
     decals.draw({ ...c, body: look.body.color, jersey: look.suit.extra, suit2: look.suit.color });
   };
   return { bike, rider, pose, dress, mud(k) { uniforms.uMud.value = k; }, spin(a) { front.g.rotation.x += a; back.rotation.x += a; } };

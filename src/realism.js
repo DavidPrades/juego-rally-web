@@ -55,7 +55,7 @@ export function weathered(mat, uniforms, cloth) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 wear; varying vec3 vObj; varying vec2 vWear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position; vWear = wear;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float spots = n3(vObj * 19.) * .55 + n3(vObj * 63.) * .45;
+        float spots = n3(vObj * 17.) * .3 + n3(vObj * 71.) * .35 + n3(vObj * 190.) * .35;
         gMud = max(smoothstep(.62, .8, vWear.y * uMud * .75 + spots * .55), vWear.y * uMud * .3);
         diffuseColor.rgb = mix(diffuseColor.rgb * (.9 + .2 * spots), uDirt * (.65 + .6 * spots), gMud) * vWear.x;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor + (spots - .5) * .22, .05, 1.), .96, gMud);')

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=15';
-import { Bike, DT, G, wrap } from './physics.js?v=15';
-import { makeWorld, makeDust } from './world.js?v=15';
-import { makeRig } from './bikemodel.js?v=15';
-import { makeAudio } from './audio.js?v=15';
-import { pilot } from './pilot.js?v=15';
-import { makeHints } from './hints.js?v=15';
-import { makeRivals, sample, RATE } from './rivals.js?v=15';
-import { makeStyle } from './score.js?v=15';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=15';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=16';
+import { Bike, DT, G, wrap } from './physics.js?v=16';
+import { makeWorld, makeDust } from './world.js?v=16';
+import { makeRig } from './bikemodel.js?v=16';
+import { makeAudio } from './audio.js?v=16';
+import { pilot } from './pilot.js?v=16';
+import { makeHints } from './hints.js?v=16';
+import { makeRivals, sample, RATE } from './rivals.js?v=16';
+import { makeStyle } from './score.js?v=16';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=16';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -250,7 +250,7 @@ function draw(dt) {
     poseLean += (lt - poseLean) * ease(10); crouch += ((air ? .1 : Math.min(1, .3 + shake * 2 + Math.abs(b.lean) * .5)) - crouch) * ease(11);
     rig.pose(poseLean, crouch, b.steer, b.lean); rig.spin(b.speed * dt / .375);
   }
-  rig.mud(state === 'menu' ? .55 : .4 + .75 * Math.min(1, b.s / track.finish)); // se va manchando durante la carrera
+  rig.mud(state === 'menu' ? .42 : .4 + .75 * Math.min(1, b.s / track.finish)); // se va manchando durante la carrera
   // Polvo al rodar
   dustT += dt; if (moving && b.grounded && !b.down && b.speed > 5) { const gap = b.braking || Math.abs(b.slip) > 2.5 || b.boosting ? .012 : .035; while (dustT > gap) { dustT -= gap; puff(.5, 2.2); if (b.boosting) dust.emit(b.x - Math.sin(b.yaw), b.y + .8, b.z - Math.cos(b.yaw), b.vx * .6, .5, b.vz * .6, .16, .22, false, 0xff8a2a); } } else dustT = 0;
   // Chispas del derrape: el color dice el nivel
