@@ -70,17 +70,18 @@ export function bar(a, b, r1, r2 = r1, seg = 10) {
 export function kit(parent, mats, shadow) {
   const bins = new Map(), col = new THREE.Color();
   return {
+    // color puede ser una función (x, y, z) → claridad, para degradados
     add(g, mat, color = 0xffffff) { const m = mats[mat]; if (!bins.has(m)) bins.set(m, []); bins.get(m).push([g, color]); },
     done() {
       for (const [m, list] of bins) {
         const pos = [], nor = [], uv = [], rgb = [], idx = [];
         for (const [g, color] of list) {
-          const o = pos.length / 3, a = g.attributes; col.set(color);
+          const o = pos.length / 3, a = g.attributes, tint = typeof color === 'function' && color; if (!tint) col.set(color);
           for (const v of a.position.array) pos.push(v); for (const v of a.normal.array) nor.push(v); for (const v of a.uv.array) uv.push(v); for (const i of g.index.array) idx.push(i + o);
-          for (let i = 0; i < a.position.count; i++) rgb.push(col.r, col.g, col.b);
+          for (let i = 0; i < a.position.count; i++) { if (tint) col.setRGB(1, 1, 1).multiplyScalar(tint(a.position.getX(i), a.position.getY(i), a.position.getZ(i))); rgb.push(col.r, col.g, col.b); }
         }
         const g = geo(pos, uv, idx); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
-        const mesh = new THREE.Mesh(g, m); mesh.castShadow = shadow; parent.add(mesh);
+        const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = shadow; parent.add(mesh);
       }
     },
   };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { W } from './track.js?v=14';
-import { THEMES } from './themes.js?v=14';
+import { W } from './track.js?v=15';
+import { THEMES } from './themes.js?v=15';
 
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const C = h => new THREE.Color(h);
@@ -28,7 +28,7 @@ export function makeWorld(scene, track) {
 
   scene.add(new THREE.HemisphereLight(...th.hemi));
   const sun = new THREE.DirectionalLight(...th.sun);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia('(pointer: coarse)').matches ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
   sun.shadow.bias = -.0008; sun.shadow.normalBias = .06;
   scene.add(sun, sun.target);

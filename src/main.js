@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=14';
-import { Bike, DT, G, wrap } from './physics.js?v=14';
-import { makeWorld, makeDust } from './world.js?v=14';
-import { makeRig } from './bikemodel.js?v=14';
-import { makeAudio } from './audio.js?v=14';
-import { pilot } from './pilot.js?v=14';
-import { makeHints } from './hints.js?v=14';
-import { makeRivals, sample, RATE } from './rivals.js?v=14';
-import { makeStyle } from './score.js?v=14';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=14';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=15';
+import { Bike, DT, G, wrap } from './physics.js?v=15';
+import { makeWorld, makeDust } from './world.js?v=15';
+import { makeRig } from './bikemodel.js?v=15';
+import { makeAudio } from './audio.js?v=15';
+import { pilot } from './pilot.js?v=15';
+import { makeHints } from './hints.js?v=15';
+import { makeRivals, sample, RATE } from './rivals.js?v=15';
+import { makeStyle } from './score.js?v=15';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=15';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -27,7 +27,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 12
 const world = makeWorld(scene, track), dust = makeDust(scene), sparks = makeDust(scene, true);
 // Reflejos: una foto del paisaje desde la salida, para que brillen la pintura y el metal
 const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(scene, .03, .1, 1200, { size: 128, position: new THREE.Vector3(bike.x, bike.y + 1.5, bike.z) }).texture; pmrem.dispose();
-const rig = makeRig({}, false, env), ghostRig = makeRig({}, true);
+const rig = makeRig({}, false, env, world.theme.dirt, world.theme.night ? 2.2 : 1), ghostRig = makeRig({}, true);
 const ghostMats = new Set(); for (const g of [ghostRig.bike, ghostRig.rider]) g.traverse(o => { if (o.material) { o.material.opacity = .32; ghostMats.add(o.material); } });
 scene.add(rig.bike, rig.rider, ghostRig.bike, ghostRig.rider);
 for (const g of [rig.bike, rig.rider, ghostRig.bike, ghostRig.rider]) g.rotation.order = 'YXZ';
@@ -250,6 +250,7 @@ function draw(dt) {
     poseLean += (lt - poseLean) * ease(10); crouch += ((air ? .1 : Math.min(1, .3 + shake * 2 + Math.abs(b.lean) * .5)) - crouch) * ease(11);
     rig.pose(poseLean, crouch, b.steer, b.lean); rig.spin(b.speed * dt / .375);
   }
+  rig.mud(state === 'menu' ? .55 : .4 + .75 * Math.min(1, b.s / track.finish)); // se va manchando durante la carrera
   // Polvo al rodar
   dustT += dt; if (moving && b.grounded && !b.down && b.speed > 5) { const gap = b.braking || Math.abs(b.slip) > 2.5 || b.boosting ? .012 : .035; while (dustT > gap) { dustT -= gap; puff(.5, 2.2); if (b.boosting) dust.emit(b.x - Math.sin(b.yaw), b.y + .8, b.z - Math.cos(b.yaw), b.vx * .6, .5, b.vz * .6, .16, .22, false, 0xff8a2a); } } else dustT = 0;
   // Chispas del derrape: el color dice el nivel
