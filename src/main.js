@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=11';
-import { Bike, DT, G, wrap } from './physics.js?v=11';
-import { makeWorld, makeDust } from './world.js?v=11';
-import { makeRig } from './bikemodel.js?v=11';
-import { makeAudio } from './audio.js?v=11';
-import { pilot } from './pilot.js?v=11';
-import { makeHints } from './hints.js?v=11';
-import { makeRivals, sample, RATE } from './rivals.js?v=11';
-import { makeStyle } from './score.js?v=11';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=11';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=12';
+import { Bike, DT, G, wrap } from './physics.js?v=12';
+import { makeWorld, makeDust } from './world.js?v=12';
+import { makeRig } from './bikemodel.js?v=12';
+import { makeAudio } from './audio.js?v=12';
+import { pilot } from './pilot.js?v=12';
+import { makeHints } from './hints.js?v=12';
+import { makeRivals, sample, RATE } from './rivals.js?v=12';
+import { makeStyle } from './score.js?v=12';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=12';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -24,7 +24,10 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, pow
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 1200);
-const world = makeWorld(scene, track), dust = makeDust(scene), sparks = makeDust(scene, true), rig = makeRig(), ghostRig = makeRig({}, true);
+const world = makeWorld(scene, track), dust = makeDust(scene), sparks = makeDust(scene, true);
+// Reflejos: una foto del paisaje desde la salida, para que brillen la pintura y el metal
+const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(scene, .03, .1, 1200, { size: 128, position: new THREE.Vector3(bike.x, bike.y + 1.5, bike.z) }).texture; pmrem.dispose();
+const rig = makeRig({}, false, env), ghostRig = makeRig({}, true);
 const ghostMats = new Set(); for (const g of [ghostRig.bike, ghostRig.rider]) g.traverse(o => { if (o.material) { o.material.opacity = .32; ghostMats.add(o.material); } });
 scene.add(rig.bike, rig.rider, ghostRig.bike, ghostRig.rider);
 for (const g of [rig.bike, rig.rider, ghostRig.bike, ghostRig.rider]) g.rotation.order = 'YXZ';
@@ -229,7 +232,7 @@ function draw(dt) {
     rig.rider.position.copy(rig.bike.position); rig.rider.rotation.copy(rig.bike.rotation);
     const lt = air ? Math.max(-1, Math.min(1, b.pitchVel * .28)) : b.braking ? .8 : b.boosting ? -.7 : 0;
     poseLean += (lt - poseLean) * ease(10); crouch += ((air ? .1 : Math.min(1, .3 + shake * 2 + Math.abs(b.lean) * .5)) - crouch) * ease(11);
-    rig.pose(poseLean, crouch, b.steer, b.lean); rig.spin(b.speed * dt / .44);
+    rig.pose(poseLean, crouch, b.steer, b.lean); rig.spin(b.speed * dt / .375);
   }
   // Polvo al rodar
   dustT += dt; if (moving && b.grounded && !b.down && b.speed > 5) { const gap = b.braking || Math.abs(b.slip) > 2.5 || b.boosting ? .012 : .035; while (dustT > gap) { dustT -= gap; puff(.5, 2.2); if (b.boosting) dust.emit(b.x - Math.sin(b.yaw), b.y + .8, b.z - Math.cos(b.yaw), b.vx * .6, .5, b.vz * .6, .16, .22, false, 0xff8a2a); } } else dustT = 0;
@@ -245,7 +248,7 @@ function draw(dt) {
   // Cámara
   shake *= Math.exp(-7 * dt);
   const portrait = innerWidth < innerHeight, sp = b.speed;
-  if (state === 'menu') { const a = b.yaw + 2.5 + Math.sin(clock * .25) * .25, low = portrait && !$('garage').hidden ? .9 : 0; cam.position.set(P.x + Math.sin(a) * 4.6, P.y + 1.5, P.z + Math.cos(a) * 4.6); look.set(P.x, P.y + (portrait ? .1 : .9) - low, P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 66 : 50; }
+  if (state === 'menu') { const a = b.yaw + 2.5 + Math.sin(clock * .25) * .25; cam.position.set(P.x + Math.sin(a) * 4.6, P.y + 1.5, P.z + Math.cos(a) * 4.6); look.set(P.x, P.y + (portrait ? .1 : .9), P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 66 : 50; }
   else {
     if (!b.down && sp > 2) camYaw += wrap(Math.atan2(b.vx, b.vz) - camYaw) * ease(air ? 3 : 6);
     pred = air ? b.predict() : null; if (state === 'run') hints.update(b, pred, dt); const big = air && pred && b.airT + pred.t > 1;
@@ -257,6 +260,9 @@ function draw(dt) {
     look.set(P.x + Math.sin(camYaw) * 3.5 * (1 - side), P.y + 1.3, P.z + Math.cos(camYaw) * 3.5 * (1 - side));
     fov += ((portrait ? 72 : 57) + sp * (calm ? .2 : .55) + (b.boosting && !calm ? 11 : 0) - fov) * ease(5);
   }
+  // En vertical el menú ocupa la parte de abajo: se desplaza la imagen para que la moto quede en el hueco de arriba
+  const panel = state === 'menu' && portrait ? $($('garage').hidden ? 'home' : 'garage') : null;
+  if (panel) cam.setViewOffset(innerWidth, innerHeight, 0, Math.max(0, innerHeight * .37 - Math.max(200, panel.offsetTop) / 2), innerWidth, innerHeight); else cam.clearViewOffset();
   cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(look);
   camRoll += ((b.grounded && !b.down && state === 'run' && !calm ? -b.lean * .16 : 0) - camRoll) * ease(6); cam.rotateZ(camRoll);
   streaks(dt, state === 'run' && !b.down && !calm ? sp : 0);
