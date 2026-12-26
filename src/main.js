@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PISTAS, bySlug, buildTrack } from './track.js?v=13';
-import { Bike, DT, G, wrap } from './physics.js?v=13';
-import { makeWorld, makeDust } from './world.js?v=13';
-import { makeRig } from './bikemodel.js?v=13';
-import { makeAudio } from './audio.js?v=13';
-import { pilot } from './pilot.js?v=13';
-import { makeHints } from './hints.js?v=13';
-import { makeRivals, sample, RATE } from './rivals.js?v=13';
-import { makeStyle } from './score.js?v=13';
-import { PARTS, unlocked, needText, chosen } from './garage.js?v=13';
+import { PISTAS, bySlug, buildTrack } from './track.js?v=14';
+import { Bike, DT, G, wrap } from './physics.js?v=14';
+import { makeWorld, makeDust } from './world.js?v=14';
+import { makeRig } from './bikemodel.js?v=14';
+import { makeAudio } from './audio.js?v=14';
+import { pilot } from './pilot.js?v=14';
+import { makeHints } from './hints.js?v=14';
+import { makeRivals, sample, RATE } from './rivals.js?v=14';
+import { makeStyle } from './score.js?v=14';
+import { PARTS, unlocked, needText, chosen } from './garage.js?v=14';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const auto = params.has('auto');
@@ -217,6 +217,22 @@ function streaks(dt, v) {
   sd.forEach((p, i) => { p.z += v * 1.6 * dt; if (p.z > -1) { p.z = -34; p.a = Math.random() * 7; } const x = Math.cos(p.a) * p.r, y = Math.sin(p.a) * p.r; sPos.set([x, y, p.z, x, y, p.z - v * .07], i * 6); });
   sGeo.attributes.position.needsUpdate = true;
 }
+// En el menú, arrastrar con el ratón o el dedo gira la vista alrededor de la moto; al soltar sigue un poco por inercia
+const spin = { a: 0, h: .13, va: 0, sway: 1, id: null, x: 0, y: 0, t: 0 }, spinEl = $('spin');
+if (load('mx-gira')) spinEl.classList.add('known');
+spinEl.addEventListener('pointerdown', e => { if (state !== 'menu' || spin.id !== null || e.button) return; spin.id = e.pointerId; spin.x = e.clientX; spin.y = e.clientY; spin.t = e.timeStamp; spin.va = 0; spinEl.setPointerCapture(e.pointerId); });
+spinEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== spin.id) return;
+  const da = -(e.clientX - spin.x) * .009, gap = Math.max(1, e.timeStamp - spin.t) / 1000;
+  spin.a += da; spin.h = Math.min(1, Math.max(-.1, spin.h + (e.clientY - spin.y) * .006)); spin.va += (Math.max(-6, Math.min(6, da / gap)) - spin.va) * .4;
+  spin.x = e.clientX; spin.y = e.clientY; spin.t = e.timeStamp;
+  if (!spinEl.classList.contains('known')) { spinEl.classList.add('known'); save('mx-gira', 1); }
+});
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) spinEl.addEventListener(n, e => { if (e.pointerId !== spin.id) return; spin.id = null; if (calm || e.timeStamp - spin.t > 80) spin.va = 0; });
+function orbit(dt) {
+  if (spin.id === null) { spin.a += spin.va * dt; spin.va *= Math.exp(-3 * dt); }
+  spin.sway += ((spin.id === null && !calm ? 1 : 0) - spin.sway) * (1 - Math.exp(-(spin.id === null ? 1 : 8) * dt));
+}
 function snapCam() { camYaw = bike.yaw; side = 0; cam.position.set(bike.x - Math.sin(camYaw) * 7, bike.y + 3.2, bike.z - Math.cos(camYaw) * 7); }
 function draw(dt) {
   const b = bike, moving = state === 'run' || state === 'end', e = moving && !b.down ? acc : 0, ease = k => 1 - Math.exp(-k * dt);
@@ -248,7 +264,7 @@ function draw(dt) {
   // Cámara
   shake *= Math.exp(-7 * dt);
   const portrait = innerWidth < innerHeight, sp = b.speed;
-  if (state === 'menu') { const a = b.yaw + .85 + Math.sin(clock * .25) * .25; cam.position.set(P.x + Math.sin(a) * 4.6, P.y + 1.5, P.z + Math.cos(a) * 4.6); look.set(P.x, P.y + (portrait ? .1 : .9), P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 66 : 50; }
+  if (state === 'menu') { orbit(dt); const a = b.yaw + .85 + spin.a + Math.sin(clock * .25) * .25 * spin.sway, r = 4.64 * Math.cos(spin.h); cam.position.set(P.x + Math.sin(a) * r, P.y + .9 + 4.64 * Math.sin(spin.h), P.z + Math.cos(a) * r); cam.position.y = Math.max(cam.position.y, track.ground(cam.position.x, cam.position.z, null) + .35); look.set(P.x, P.y + (portrait ? .1 : .9), P.z); if (!portrait) { look.x += Math.cos(a) * -1.5; look.z += Math.sin(a) * 1.5; } fov = portrait ? 74 : 50; }
   else {
     if (!b.down && sp > 2) camYaw += wrap(Math.atan2(b.vx, b.vz) - camYaw) * ease(air ? 3 : 6);
     pred = air ? b.predict() : null; if (state === 'run') hints.update(b, pred, dt); const big = air && pred && b.airT + pred.t > 1;

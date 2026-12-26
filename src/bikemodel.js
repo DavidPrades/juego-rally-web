@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loft, patch, tube, bar, block, ball, ring, kit } from './shapes.js?v=13';
+import { loft, patch, tube, bar, block, ball, ring, kit } from './shapes.js?v=14';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V();
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const SIDES = [-1, 1];
@@ -102,8 +102,17 @@ export function makeRig(col = {}, ghost = false, env = null) {
   // Portanúmeros y guardabarros delantero
   f.add(patch([[V(-.085, .2, .075), V(0, .215, .105), V(.085, .2, .075)], [V(-.115, .08, .085), V(0, .08, .125), V(.115, .08, .085)], [V(-.07, -.07, .08), V(0, -.09, .11), V(.07, -.07, .08)]], V(0, 0, 1), { rect: [834 / 1024, .99, 1022 / 1024, .51], nu: 10, nv: 8 }), 'decal');
   const mud = (rows, m) => { const g = patch(rows, UP, { nu: 22, nv: 10, t: .006 }); return m ? g.applyMatrix4(m) : g; };
-  const fz = [.38, .54, .76, .98, 1.14], fy = [.8, .885, .905, .878, .842], fw = [.055, .088, .104, .092, .058], fd = [.03, .045, .055, .046, .02];
-  f.add(mud([-1, -.72, 0, .72, 1].map(x => fz.map((z, i) => V(x * fw[i], fy[i] - (Math.abs(x) === 1 ? fd[i] : x ? .006 : -.004), z))), UNTILT), 'body');
+  // Guardabarros delantero: perfil a lo largo (z, alto, medio ancho, caída del borde, nervio) y sección con nervio central y faldones
+  const smooth = (a, t) => { const i = Math.min(a.length - 2, t | 0), u = t - i, p = a[i], q = a[i + 1], m = i ? (q - a[i - 1]) / 2 : q - p, n = i < a.length - 2 ? (a[i + 2] - p) / 2 : q - p; return p + u * (m + u * (3 * (q - p) - 2 * m - n + u * (2 * (p - q) + m + n))); };
+  const FP = [[.35, .45, .58, .74, .9, 1.03, 1.12, 1.165], [.775, .85, .892, .914, .913, .897, .876, .86], [.06, .078, .096, .11, .11, .096, .068, .03], [.028, .044, .052, .056, .052, .042, .026, .01], [.004, .008, .012, .014, .013, .01, .005, 0]];
+  const fender = (t, x, up = 0) => { const [z, y, w, d, r] = FP.map(a => smooth(a, t * 7)), k = Math.abs(x); return V(x * w, y + up - d * Math.max(0, (k - .5) / .5) ** 1.8 + r * (1 - Math.min(1, Math.max(0, (k - .14) / .16))), z); };
+  const strip = (t0, t1, xs, up, n = 24) => xs.map(x => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return fender(t0 + (t1 - t0) * u, typeof x === 'function' ? x(u) : x, up); }));
+  f.add(patch(strip(0, 1, [-1, -.9, -.78, -.62, -.45, -.3, -.22, -.14, 0, .14, .22, .3, .45, .62, .78, .9, 1], 0, 30), UP, { nu: 30, nv: 24, t: .007 }).applyMatrix4(UNTILT), 'body');
+  for (const s of SIDES) { // franja en punta y tornillos
+    const inn = u => s * (.36 + .1 * u), wide = u => .4 * Math.sin(Math.PI * Math.min(1, .12 + u * .88)) ** .7;
+    f.add(patch(strip(.32, .86, [inn, u => inn(u) + s * wide(u) * .5, u => inn(u) + s * wide(u)], .0035), UP, { nu: 20, nv: 8, t: .002, rect: [850 / 1024, .97, 852 / 1024, .969] }).applyMatrix4(UNTILT), 'decal');
+    for (const t of [.2, .29]) { const p = fender(t, s * .5); f.add(bar(p, p.clone().add(V(0, .006, 0)), .008).applyMatrix4(UNTILT), 'metal', STEEL); }
+  }
   f.done();
 
   // ---- Chasis, basculante y motor
