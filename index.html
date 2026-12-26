@@ -3,13 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#2a1a12">
-<title>Prototipo motocross</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=17">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<meta name="theme-color" content="#1d100a">
+<title>Gas y Barro · Motocross gratis en el navegador</title>
+<meta name="description" content="Derrapa, vuela y clava la caída. Contrarreloj de motocross en 3D, gratis y sin instalar nada. Pista nueva cada semana.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gas y Barro">
+<meta property="og:description" content="Derrapa, vuela y clava la caída. Motocross contrarreloj, gratis y sin instalar nada.">
+<meta property="og:url" content="https://davidprades.github.io/juego-rally-web/">
+<meta property="og:image" content="https://davidprades.github.io/juego-rally-web/assets/portada.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icono-180.png">
+<link rel="preload" href="assets/barlow-900i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=18">
 </head>
-<body>
+<body class="loading">
 <canvas id="cv" aria-label="Carrera de motocross"></canvas>
 
 <div id="hud" hidden>
@@ -32,45 +41,86 @@
 </div>
 
 <main id="menu">
-  <div id="spin"><span>Arrastra para girar la moto</span></div>
-  <section id="home">
-    <h1>La Cantera</h1>
-    <p class="sub"></p>
-    <div id="tracks" role="group" aria-label="Pista"></div>
-    <button class="go" data-a="play">Correr</button>
-    <p id="best"></p><p id="rival"></p>
-    <button class="alt" data-a="garage">Garaje</button>
-    <dl class="keys">
-      <div><dt>Girar</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
-      <div><dt>Turbo · inclinar adelante en el aire</dt><dd><kbd>↑</kbd></dd></div>
-      <div><dt>Freno · con giro, derrape · atrás en el aire</dt><dd><kbd>↓</kbd></dd></div>
-      <div><dt>Volver a empezar</dt><dd><kbd>R</kbd></dd></div>
-    </dl>
-    <p class="tip"><b>Derrapa</b> en las curvas para cargar turbo. <b>Clava</b> los saltos seguidos para subir el ritmo y correr más.</p>
+  <div id="spin"></div>
+
+  <section id="cover">
+    <img src="assets/logo.svg" alt="Gas y Barro" width="446" height="190">
+    <button data-a="enter" data-s="go">Toca para empezar</button>
   </section>
+
+  <section id="home" hidden>
+    <header>
+      <button id="who" data-a="pilot"><span class="plate"></span><span><b></b><small></small></span></button>
+      <button class="icon" data-a="pilot" aria-label="Piloto y ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+    </header>
+    <img class="logo" src="assets/logo.svg" alt="Gas y Barro" width="446" height="190">
+    <div class="cap"><h2>Pista de la semana</h2><span id="until"></span></div>
+    <div id="week"></div>
+    <div class="cap"><h2>Circuitos</h2></div>
+    <div id="tracks" role="group" aria-label="Circuitos"></div>
+    <div id="mark"><p id="best"></p><p id="rival"></p></div>
+    <button class="go" data-a="play" data-s="go">Correr</button>
+    <nav><button class="tab" data-a="garage">Garaje<i id="fresh" hidden></i></button><button class="tab" data-a="ranking">Ranking</button></nav>
+  </section>
+
   <section id="garage" hidden>
-    <h1>Garaje</h1>
-    <div id="parts"></div>
-    <button class="go" data-a="home">Listo</button>
+    <header><button class="icon back" data-a="home" data-s="back" aria-label="Volver"></button><h1>Garaje</h1></header>
+    <div id="gtabs" class="tabs"></div>
+    <div id="parts" class="scroll"></div>
+    <p id="what" role="status"></p>
+    <button class="go" data-a="home" data-s="done">Listo</button>
   </section>
+
+  <section id="ranking" hidden>
+    <header><button class="icon back" data-a="home" data-s="back" aria-label="Volver"></button><h1>Ranking</h1></header>
+    <div id="rtabs" class="tabs"></div>
+    <div id="rscope"></div>
+    <ol id="rows" class="scroll"></ol>
+    <p id="rnote" role="status"></p>
+    <button class="go" id="chase" data-a="chase" data-s="go"></button>
+  </section>
+
+  <section id="pilot" hidden>
+    <header><button class="icon back" data-a="home" data-s="back" aria-label="Volver"></button><h1>Piloto</h1></header>
+    <div class="scroll">
+      <div id="card"><span class="plate"></span><div>
+        <input id="nick" maxlength="16" placeholder="Tu nick" aria-label="Nick" autocomplete="off" spellcheck="false">
+        <select id="pais" aria-label="País"></select></div></div>
+      <div id="account"></div>
+      <h2>Ajustes</h2>
+      <div id="set"></div>
+      <h2>Controles</h2>
+      <dl class="keys">
+        <div><dt>Girar</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+        <div><dt>Turbo; en el aire, inclinar adelante</dt><dd><kbd>↑</kbd></dd></div>
+        <div><dt>Freno; con giro, derrape; en el aire, atrás</dt><dd><kbd>↓</kbd></dd></div>
+        <div><dt>Volver a empezar</dt><dd><kbd>R</kbd></dd></div>
+        <div><dt>Pausa</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+      <p id="ver"></p>
+    </div>
+  </section>
+
   <section id="paused" hidden>
     <h1>Pausa</h1>
-    <button class="go" data-a="resume">Seguir</button>
-    <button class="alt" data-a="play">Volver a empezar</button>
-    <button class="alt" data-a="home">Menú y pistas</button>
+    <button class="go" data-a="resume" data-s="go">Seguir</button>
+    <button class="tab" data-a="play" data-s="go">Volver a empezar</button>
+    <button class="tab" data-a="home" data-s="back">Salir al menú</button>
   </section>
+
   <section id="end" hidden>
     <p id="medal"></p>
     <h1 id="final"></h1>
     <p id="diff"></p>
+    <p id="place"></p>
     <p id="style"></p>
     <p id="stats"></p>
-    <button class="go" data-a="play">Otra vez</button>
+    <button class="go" data-a="play" data-s="go">Otra vez</button>
     <p id="goal"></p>
-    <button class="alt" data-a="home">Menú, pistas y garaje</button>
+    <nav><button class="tab" data-a="home" data-s="back">Menú</button><button class="tab" data-a="ranking">Ranking</button></nav>
   </section>
-  <div id="opts"><span id="ver"></span><button id="tips" class="alt" data-a="tips"></button><button id="snd" class="alt" data-a="sound"></button></div>
 </main>
-<script type="module" src="src/main.js?v=17"></script>
+<div id="veil"><img src="assets/icono.svg" alt="" width="84" height="84"><span>Preparando la pista…</span></div>
+<script type="module" src="src/main.js?v=18"></script>
 </body>
 </html>
